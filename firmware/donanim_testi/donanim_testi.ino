@@ -103,7 +103,8 @@ void durumYaz() {
   bool ok = mpuOku(&ax, &ay, &az, &gx, &gy, &gz);
   float pil = analogReadMilliVolts(PIN_PIL) * PIL_BOLUCU / 1000.0f;
   noInterrupts();
-  long sl = sayacSol, sr = sayacSag;
+  // Enkoder işareti (17 Aralık 2026 testi): iki teker ileri dönünce ham sayım eksi → çevrildi
+  long sl = -sayacSol, sr = -sayacSag;
   interrupts();
   if (ok) {
     // ±2 g → 16384 LSB/g, ±250 °/s → 131 LSB/(°/s)
