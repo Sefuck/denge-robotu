@@ -13,7 +13,7 @@
 //   |eğim - dik açı| > kesme açısı, IMU okunamadı, web bağlantısı koptu (kalp atışı açıksa),
 //   seri 's' / web "DUR".
 //
-// Seri 115200: s=dur, b=başlat, d=durum, c=CSV akışı aç/kapat, a=parametreleri yaz,
+// Seri 115200: s=dur, b=başlat, t <sol%> <sag%> <ms>=motor testi, o=ölü bölge ölç, j=jiro sıfırı, v=dik kaydet, d=durum, c=CSV akışı aç/kapat, a=parametreleri yaz,
 //              k=parametreleri kaydet, "p <ad> <değer>" parametre değiştir.
 #include <Arduino.h>
 #include <Wire.h>
@@ -494,6 +494,19 @@ void seriIsle() {
   else if (k == 'c') csvAkis = !csvAkis;
   else if (k == 'a') Serial.println(paramJson());
   else if (k == 'k') { kaydet(); Serial.println("# kaydedildi"); }
+  else if (k == 'j') { if (durum == KAPALI) jiroKalIste = true; }
+  else if (k == 'v') dikIste = true;
+  else if (k == 'o') { if (durum == KAPALI) { oluOlcIste = true; Serial.println("# olu bolge olculuyor"); } }
+  else if (k == 't') {
+    float a1 = 0, a2 = 0; int ms = 1000;
+    sscanf(c.c_str() + 1, "%f %f %d", &a1, &a2, &ms);
+    if (durum == KAPALI) {
+      testSol = constrain(a1, -60, 60); testSag = constrain(a2, -60, 60);
+      testBitis = millis() + constrain(ms, 50, 3000);
+      noInterrupts(); testBasSol = -sayacSol; testBasSag = -sayacSag; interrupts();
+      webBaslatti = false; durum = TEST; sebep = "motor testi";
+    }
+  }
   else if (k == 'p') {
     char ad[24]; float v;
     if (sscanf(c.c_str() + 1, "%23s %f", ad, &v) == 2 && paramAyarla(ad, v)) Serial.printf("# %s=%.4f\n", ad, v);
