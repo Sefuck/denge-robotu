@@ -42,8 +42,9 @@ const float DT = 0.005f;                 // 200 Hz
 
 // ---------------- Parametreler ----------------
 struct Param { const char *ad; float *p; float min, max, vars; };
-float kp, ki, kd, kv, kx, kt, aciSifir, oluBolge, maxDoluluk, kesmeAci, beklemeAci, filtreTau,
-      jiroIsaret, aciIsaret, motorIsaret, solKazanc, sagKazanc, integralSinir, kalpAtisi, hizTau;
+float kp, ki, kd, kv, kx, kt, aciSifir, oluSol, oluSag, oluRampa, maxDoluluk, kesmeAci, beklemeAci, filtreTau,
+      jiroIsaret, aciIsaret, motorIsaret, solKazanc, sagKazanc, integralSinir, kalpAtisi, hizTau,
+      hizPencereMs, dSuzgecHz, cikisSuzgecHz, egimSinir;
 Param PARAM[] = {
   {"kp", &kp, 0, 60, 10.0f},            // %/derece
   {"ki", &ki, 0, 200, 0.0f},            // %/(derece*s)
@@ -52,7 +53,9 @@ Param PARAM[] = {
   {"kx", &kx, -50, 50, 0.0f},           // %/tur       teker konumu
   {"kt", &kt, 0, 50, 0.0f},             // %/tur       sol-sağ farkı (düz gitme)
   {"aciSifir", &aciSifir, -20, 20, 0.0f},  // derece, dik duruş açısı (kalibrasyon)
-  {"oluBolge", &oluBolge, 0, 30, 0.0f},    // %, motoru döndürmeye başlatan doluluk
+  {"oluSol", &oluSol, 0, 30, 0.0f},        // %, sol motoru döndürmeye başlatan doluluk
+  {"oluSag", &oluSag, 0, 30, 0.0f},        // %, sağ motor
+  {"oluRampa", &oluRampa, 0.1f, 20, 3.0f}, // %, ölü bölge telafisi bu komuta kadar yumuşak girer
   {"maxDoluluk", &maxDoluluk, 10, 90, 60.0f},
   {"kesmeAci", &kesmeAci, 5, 60, 30.0f},   // derece
   {"beklemeAci", &beklemeAci, 1, 15, 3.0f},
@@ -64,7 +67,11 @@ Param PARAM[] = {
   {"sagKazanc", &sagKazanc, 0.5f, 1.5f, 1.0f},
   {"integralSinir", &integralSinir, 0, 50, 15.0f},  // % (integral katkısının sınırı)
   {"kalpAtisi", &kalpAtisi, 0, 1, 1.0f},  // 1: web sayfası 1,5 s susarsa motorları kes
-  {"hizTau", &hizTau, 0.005f, 1, 0.05f},  // s, teker hızı süzgeci
+  {"hizTau", &hizTau, 0.001f, 1, 0.01f},  // s, teker hızı süzgeci (pencereden sonra)
+  {"hizPencereMs", &hizPencereMs, 5, 60, 25.0f},  // ms, teker hızı bu süredeki sayımdan
+  {"dSuzgecHz", &dSuzgecHz, 0, 100, 30.0f},       // Hz, D terimindeki jiro süzgeci (0 = kapalı)
+  {"cikisSuzgecHz", &cikisSuzgecHz, 0, 100, 0.0f}, // Hz, motor komutu süzgeci (0 = kapalı)
+  {"egimSinir", &egimSinir, 1, 100, 10.0f},       // %, 5 ms'de en çok doluluk değişimi
 };
 const int NPARAM = sizeof(PARAM) / sizeof(PARAM[0]);
 Preferences nvs;
@@ -144,6 +151,9 @@ enum Durum { KAPALI, BEKLIYOR, DENGE, TEST };
 const char *DURUM_AD[] = {"KAPALI", "BEKLIYOR", "DENGE", "TEST"};
 volatile Durum durum = KAPALI;
 const char *volatile sebep = "acilis";
+char mesajTam[96] = "";   // son işlem sonucu (ölü bölge ölçümü, motor testi)
+volatile bool oluOlcIste = false;
+volatile long testBasSol = 0, testBasSag = 0;
 volatile uint32_t sonKalp = 0;      // web sayfasından son istek (ms)
 volatile bool webBaslatti = false;
 volatile bool jiroKalIste = false;
@@ -170,6 +180,8 @@ bool csvAkis = false;
 void kes(const char *neden) {
   digitalWrite(PIN_EN, LOW);
   motorlar(0, 0);
+  oluOlcIste = false;
+  cikisSifirla();
   if (durum != KAPALI) { sebep = neden; Serial.printf("# KESILDI: %s\n", neden); }
   durum = KAPALI;
   integral = 0;
@@ -185,11 +197,59 @@ void baslat(bool web) {
   sebep = "dik konum bekleniyor";
 }
 
+float suzgecK(float hz) { return hz <= 0 ? 1.0f : 1.0f - expf(-2.0f * PI * hz * DT); }
+
+// Ölü bölge ölçümü (KAPALI iken, tekerler HAVADA): doluluğu %0,5 adımlarla artırır,
+// teker 150 ms'de 8 sayımdan fazla dönünce o değeri alır. Her teker ve yön için.
+float oluOlcTek(int taraf, int yon) {
+  for (float d = 1.0f; d <= 40.0f; d += 0.5f) {
+    if (durum != KAPALI || !oluOlcIste) break;
+    noInterrupts(); long b = taraf ? sayacSag : sayacSol; interrupts();
+    digitalWrite(PIN_EN, HIGH);
+    if (taraf == 0) motorlar(yon * d, 0); else motorlar(0, yon * d);
+    vTaskDelay(pdMS_TO_TICKS(150));
+    noInterrupts(); long e = taraf ? sayacSag : sayacSol; interrupts();
+    if (labs(e - b) > 8) { motorlar(0, 0); digitalWrite(PIN_EN, LOW); vTaskDelay(pdMS_TO_TICKS(400)); return d; }
+  }
+  motorlar(0, 0); digitalWrite(PIN_EN, LOW);
+  return -1;
+}
+void oluOlc() {
+  float m[2][2];
+  for (int t = 0; t < 2; t++) for (int y = 0; y < 2; y++) m[t][y] = oluOlcTek(t, y ? -1 : 1);
+  motorlar(0, 0); digitalWrite(PIN_EN, LOW);
+  if (!oluOlcIste) { snprintf(mesajTam, sizeof(mesajTam), "olu bolge olcumu iptal"); return; }
+  oluOlcIste = false;
+  snprintf(mesajTam, sizeof(mesajTam), "olu bolge: sol ileri %.1f geri %.1f | sag ileri %.1f geri %.1f (%%)",
+           m[0][0], m[0][1], m[1][0], m[1][1]);
+  Serial.printf("# %s\n", mesajTam);
+  if (m[0][0] > 0 && m[0][1] > 0 && m[1][0] > 0 && m[1][1] > 0) {
+    oluSol = 0.9f * fmaxf(m[0][0], m[0][1]);   // arkadaşın kodundaki gibi %90'ı: aşırı telafi titretir
+    oluSag = 0.9f * fmaxf(m[1][0], m[1][1]);
+  } else strncat(mesajTam, " DONMEYEN VAR, ayar degismedi", sizeof(mesajTam) - strlen(mesajTam) - 1);
+}
+
+// Komut → motor: süzgeç, yumuşak ölü bölge, sınır, değişim hızı sınırı
+float cikisSuz[2] = {0, 0}, cikisOnceki[2] = {0, 0};
+float motorCikis(int t, float x) {
+  cikisSuz[t] += suzgecK(cikisSuzgecHz) * (x - cikisSuz[t]);
+  x = cikisSuz[t];
+  x += (t == 0 ? oluSol : oluSag) * constrain(x / oluRampa, -1.0f, 1.0f);
+  x *= (t == 0 ? solKazanc : sagKazanc);
+  x = constrain(x, -maxDoluluk, maxDoluluk);
+  x = constrain(x, cikisOnceki[t] - egimSinir, cikisOnceki[t] + egimSinir);
+  cikisOnceki[t] = x;
+  return x;
+}
+void cikisSifirla() { cikisSuz[0] = cikisSuz[1] = cikisOnceki[0] = cikisOnceki[1] = 0; }
+
 // ---------------- Kontrol görevi (çekirdek 1, 200 Hz) ----------------
 void kontrolGorevi(void *) {
   TickType_t son = xTaskGetTickCount();
-  long oncekiSol = 0, oncekiSag = 0;
-  float hizSuz = 0;
+  const int HG = 13;               // kayan pencere geçmişi (en çok 12 örnek = 60 ms)
+  long gecSol[HG] = {0}, gecSag[HG] = {0};
+  int gi = 0;
+  float hizSuz = 0, jiroD = 0;
   int dikSayac = 0, kayitBol = 0;
   bool ilk = true;
   for (;;) {
@@ -210,6 +270,7 @@ void kontrolGorevi(void *) {
       Serial.printf("# jiro sifiri = %.3f d/s\n", jiroBias);
       continue;
     }
+    if (oluOlcIste && durum == KAPALI) { oluOlc(); oluOlcIste = false; son = xTaskGetTickCount(); continue; }
 
     int16_t ay, az, gx;
     bool ok = mpuOku(&ay, &az, &gx);
@@ -227,14 +288,22 @@ void kontrolGorevi(void *) {
     float alfa = filtreTau / (filtreTau + DT);
     aci = alfa * (aci + g * DT) + (1 - alfa) * ai;
     aciIvme = ai; jiro = g;
+    jiroD += suzgecK(dSuzgecHz) * (g - jiroD);
 
     if (dikIste) { aciSifir = aci; dikIste = false; Serial.printf("# dik aci = %.2f\n", aciSifir); }
 
     // Teker hız/konum (tur/s, tur), iki teker ortalaması
     noInterrupts(); long sl = -sayacSol, sr = -sayacSag; interrupts();  // ileri = artı
-    if (sifirlaIste) { noInterrupts(); sayacSol = sayacSag = 0; interrupts(); sl = sr = 0; oncekiSol = oncekiSag = 0; sifirlaIste = false; }
-    float hAni = ((sl - oncekiSol) + (sr - oncekiSag)) * 0.5f / SAYIM_TUR / DT;
-    oncekiSol = sl; oncekiSag = sr;
+    if (sifirlaIste) {
+      noInterrupts(); sayacSol = sayacSag = 0; interrupts(); sl = sr = 0;
+      for (int i = 0; i < HG; i++) gecSol[i] = gecSag[i] = 0;
+      sifirlaIste = false;
+    }
+    // Teker hızı: son N örnekteki sayım / (N*DT). Tek 5 ms'de bir sayım ~0,5 tur/s sıçrama yapar.
+    int n = constrain((int)lroundf(hizPencereMs / 5.0f), 1, HG - 1);
+    int eski = (gi + 1 - n + HG) % HG;
+    float hAni = ((sl - gecSol[eski]) + (sr - gecSag[eski])) * 0.5f / SAYIM_TUR / (n * DT);
+    gi = (gi + 1) % HG; gecSol[gi] = sl; gecSag[gi] = sr;
     float b = DT / (hizTau + DT);
     hizSuz += b * (hAni - hizSuz);
     hiz = hizSuz;
@@ -250,9 +319,11 @@ void kontrolGorevi(void *) {
 
     if (d == BEKLIYOR) {
       digitalWrite(PIN_EN, LOW); motorlar(0, 0);
-      if (fabsf(hata) < beklemeAci) { if (++dikSayac > 40) {  // 0,2 s dik kalınca
-          dikSayac = 0; integral = 0;
-          noInterrupts(); sayacSol = sayacSag = 0; interrupts(); oncekiSol = oncekiSag = 0; hizSuz = 0;
+      if (fabsf(hata) < beklemeAci && fabsf(g) < 17.0f) { if (++dikSayac > 100) {  // 0,5 s dik ve sakin
+          dikSayac = 0; integral = 0; cikisSifirla(); jiroD = g;
+          noInterrupts(); sayacSol = sayacSag = 0; interrupts(); sl = sr = 0;
+          for (int i = 0; i < HG; i++) gecSol[i] = gecSag[i] = 0;
+          hizSuz = 0;
           durum = DENGE; d = DENGE; sebep = "dengede"; Serial.println("# DENGE basladi"); } }
       else dikSayac = 0;
       u = uSol = uSag = 0;
@@ -261,7 +332,7 @@ void kontrolGorevi(void *) {
     if (d == DENGE) {
       if (fabsf(hata) > kesmeAci) { kes("egim kesme acisini asti"); u = uSol = uSag = 0; }
       else {
-        float p = kp * hata, dd = kd * g;
+        float p = kp * hata, dd = kd * jiroD;
         float yeniI = integral + ki * hata * DT;
         yeniI = constrain(yeniI, -integralSinir, integralSinir);
         float ham = p + yeniI + dd + kv * hiz + kx * konum + ileriKomut;
@@ -269,13 +340,10 @@ void kontrolGorevi(void *) {
         if (fabsf(ham) < maxDoluluk || (ham > 0) != (hata > 0)) integral = yeniI;
         ham = p + integral + dd + kv * hiz + kx * konum + ileriKomut;
         ham *= motorIsaret;
-        // ölü bölge telafisi: |u|>=0,5'te işaretle ob ekle, altında doğrusal geçiş
-        float cik;
-        if (fabsf(ham) >= 0.5f) cik = ham + (ham > 0 ? oluBolge : -oluBolge);
-        else cik = ham * (0.5f + oluBolge) / 0.5f;
+        float cik = ham;
         float don = -kt * fark + donusKomut;
-        float s1 = constrain((cik + don) * solKazanc, -maxDoluluk, maxDoluluk);
-        float s2 = constrain((cik - don) * sagKazanc, -maxDoluluk, maxDoluluk);
+        float s1 = motorCikis(0, cik + don);
+        float s2 = motorCikis(1, cik - don);
         digitalWrite(PIN_EN, HIGH);
         motorlar(s1, s2);
         u = cik; uSol = s1; uSag = s2;
@@ -283,7 +351,12 @@ void kontrolGorevi(void *) {
     }
 
     if (d == TEST) {
-      if ((int32_t)(millis() - testBitis) >= 0 || fabsf(hata) > 60) { kes("test bitti"); sebep = "test bitti"; u = uSol = uSag = 0; }
+      if ((int32_t)(millis() - testBitis) >= 0) {
+        kes("test bitti"); sebep = "test bitti"; u = uSol = uSag = 0;
+        snprintf(mesajTam, sizeof(mesajTam), "test: sol %.2f tur, sag %.2f tur (ileri = arti)",
+                 (sl - testBasSol) / SAYIM_TUR, (sr - testBasSag) / SAYIM_TUR);
+        Serial.printf("# %s\n", mesajTam);
+      }
       else {
         float s1 = constrain(testSol, -maxDoluluk, maxDoluluk), s2 = constrain(testSag, -maxDoluluk, maxDoluluk);
         digitalWrite(PIN_EN, HIGH); motorlar(s1, s2); uSol = s1; uSag = s2; u = (s1 + s2) / 2;
@@ -340,6 +413,8 @@ void webDurum() {
   s += ",\"donguMaxUs\":"; s += donguMaxUs;
   s += ",\"imu\":"; s += imuVar ? "true" : "false";
   s += ",\"rssi\":"; s += WiFi.RSSI();
+  s += ",\"mesaj\":\""; s += mesajTam; s += "\"";
+  s += ",\"olcuyor\":"; s += oluOlcIste ? "true" : "false";
   // yeni kayıtlar: [t, aci, jiro, u, hiz, konum, durum]
   s += ",\"kayit\":[";
   portENTER_CRITICAL(&kilit);
@@ -376,6 +451,11 @@ void webKomut() {
   else if (c == "dik") dikIste = true;
   else if (c == "jirokal") { if (durum == KAPALI) jiroKalIste = true; else { sunucu.send(409, "text/plain", "once DUR"); return; } }
   else if (c == "sifirla") sifirlaIste = true;
+  else if (c == "olu") {
+    if (durum != KAPALI) { sunucu.send(409, "text/plain", "once DUR"); return; }
+    snprintf(mesajTam, sizeof(mesajTam), "olu bolge olculuyor (~20 s), tekerler HAVADA");
+    oluOlcIste = true;
+  }
   else if (c == "kaydet") kaydet();
   else if (c == "yukle") yukle();
   else if (c == "varsayilan") varsayilan();
@@ -386,6 +466,7 @@ void webKomut() {
     testSag = constrain(sunucu.arg("sag").toFloat(), -60, 60);
     int ms = constrain(sunucu.arg("ms").toInt(), 50, 3000);
     testBitis = millis() + ms;
+    noInterrupts(); testBasSol = -sayacSol; testBasSag = -sayacSag; interrupts();
     webBaslatti = true; sonKalp = millis();
     durum = TEST; sebep = "motor testi";
   } else if (c == "surus") {
@@ -451,12 +532,14 @@ void setup() {
   // WiFi: kendi ağı her zaman açık; wifi_gizli.h varsa ev/telefon ağına da bağlanır
   WiFi.mode(WIFI_AP_STA);
   WiFi.softAP(AP_ADI, AP_SIFRE);
+  WiFi.setTxPower(WIFI_POWER_8_5dBm);
 #ifdef EV_AGI
   WiFi.begin(EV_AGI, EV_SIFRE);
   uint32_t t0 = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - t0 < 8000) delay(100);
 #endif
   WiFi.setSleep(false);
+  WiFi.setTxPower(WIFI_POWER_8_5dBm);  // arkadaşın kodundan: düşük güç, gerilim düşümünü azaltır
   MDNS.begin("denge");
 
   sunucu.on("/", []() { sunucu.send_P(200, "text/html; charset=utf-8", SAYFA); });

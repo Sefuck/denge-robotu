@@ -15,7 +15,7 @@ header{position:sticky;top:0;z-index:2;background:var(--k);border-bottom:1px sol
 main{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:10px;padding:10px}
 section{background:var(--k);border:1px solid var(--c);border-radius:10px;padding:10px}
 h2{font-size:13px;margin:0 0 8px;color:var(--s);text-transform:uppercase;letter-spacing:.05em}
-.sat{display:grid;grid-template-columns:92px 1fr 74px;gap:6px;align-items:center;margin:5px 0}
+.sat{display:grid;grid-template-columns:96px 1fr 70px 30px 30px;gap:6px;align-items:center;margin:5px 0}
 .sat label{color:var(--s)}input[type=range]{width:100%}
 input[type=number]{width:100%;background:var(--bg);color:var(--y);border:1px solid var(--c);border-radius:6px;padding:4px}
 button{background:var(--c);color:var(--y);border:1px solid #3a4350;border-radius:8px;padding:7px 10px;font-size:13px;cursor:pointer}
@@ -34,6 +34,7 @@ canvas{width:100%;height:220px;background:var(--bg);border-radius:6px}
 <span id="sebep" class="ipucu"></span>
 <span id="baglanti" class="ipucu"></span>
 <span id="mesaj" class="ipucu"></span>
+<div id="robotMesaj" class="ipucu" style="width:100%;color:var(--y)"></div>
 </header>
 <main>
 <section style="grid-column:1/-1">
@@ -74,8 +75,15 @@ canvas{width:100%;height:220px;background:var(--bg);border-radius:6px}
 <button onclick="komut('dik')">Şu anki açıyı DİK kaydet</button>
 <button onclick="komut('jirokal')">Jiro sıfırı (1 s kıpırdatma)</button>
 <button onclick="komut('sifirla')">Enkoder sıfırla</button>
+<button onclick="if(confirm('Tekerler HAVADA mı? ~20 s motorlar yavaşça dönecek.'))komut('olu')">Ölü bölgeyi ölç (teker havada)</button>
 </div>
-<p class="ipucu">Dik kaydet: robotu elle dengede tutarken bas. Ölü bölge: motorun dönmeye başladığı %; aşağıdaki testle bul.</p>
+<p class="ipucu">Dik kaydet: robotu elle dengede tutarken bas. Ölü bölge: motorun dönmeye başladığı %; "ölç" düğmesi bulup ölçülenin %90'ını yazar.</p>
+</section>
+
+<section>
+<h2>Süzgeçler (titreme)</h2>
+<div id="gSuz"></div>
+<p class="ipucu">Titreme olursa önce D süzgecini düşür (20 Hz), sonra çıkış süzgecini aç (30 Hz). Çok düşük süzgeç gecikme yapar, robot salınır.</p>
 </section>
 
 <section>
@@ -117,8 +125,9 @@ canvas{width:100%;height:220px;background:var(--bg);border-radius:6px}
 <script>
 const GRUP={
  gPid:[['kp','Kp',0,40,0.1],['ki','Ki',0,100,0.5],['kd','Kd',0,3,0.01],['integralSinir','I sınırı %',0,50,1]],
- gDis:[['kv','Kv',-20,20,0.1],['kx','Kx',-20,20,0.1],['kt','Düz gitme',0,30,0.5],['hizTau','Hız süzgeci s',0.005,0.5,0.005]],
- gKal:[['aciSifir','Dik açı °',-20,20,0.05],['oluBolge','Ölü bölge %',0,25,0.5],['filtreTau','Filtre τ s',0.05,3,0.05],
+ gDis:[['kv','Kv',-20,20,0.1],['kx','Kx',-20,20,0.1],['kt','Düz gitme',0,30,0.5],['hizPencereMs','Hız penceresi ms',5,60,5],['hizTau','Hız süzgeci s',0.001,0.3,0.001]],
+ gSuz:[['dSuzgecHz','D süzgeci Hz',0,100,1],['cikisSuzgecHz','Çıkış süzgeci Hz',0,100,1],['egimSinir','Değişim sınırı %/5ms',1,100,1]],
+ gKal:[['aciSifir','Dik açı °',-20,20,0.05],['oluSol','Ölü bölge sol %',0,25,0.5],['oluSag','Ölü bölge sağ %',0,25,0.5],['oluRampa','Ölü b. rampası %',0.1,10,0.1],['filtreTau','Filtre τ s',0.05,3,0.05],
        ['solKazanc','Sol kazanç',0.5,1.5,0.01],['sagKazanc','Sağ kazanç',0.5,1.5,0.01],
        ['aciIsaret','Açı işareti',-1,1,2],['jiroIsaret','Jiro işareti',-1,1,2],['motorIsaret','Motor işareti',-1,1,2]],
  gGuv:[['kesmeAci','Kesme açısı °',5,60,1],['beklemeAci','Başlama ±°',1,15,0.5],['maxDoluluk','En çok %',10,90,1],['kalpAtisi','Kalp atışı',0,1,1]]
@@ -126,8 +135,9 @@ const GRUP={
 let P={},son=0,veri=[],kayit=null,hataSay=0;
 const $=id=>document.getElementById(id);
 function ciz(){for(const g in GRUP){let h='';for(const[k,ad,mn,mx,ad2]of GRUP[g])
- h+=`<div class="sat"><label>${ad}</label><input type="range" id="r_${k}" min="${mn}" max="${mx}" step="${ad2}" oninput="n_${k}.value=this.value" onchange="ayar('${k}',this.value)"><input type="number" id="n_${k}" step="${ad2}" onchange="ayar('${k}',this.value)"></div>`;
+ h+=`<div class="sat"><label>${ad}</label><input type="range" id="r_${k}" min="${mn}" max="${mx}" step="${ad2}" oninput="n_${k}.value=this.value" onchange="ayar('${k}',this.value)"><input type="number" id="n_${k}" step="${ad2}" onchange="ayar('${k}',this.value)"><button onclick="art('${k}',-${ad2})">−</button><button onclick="art('${k}',${ad2})">+</button></div>`;
  $(g).innerHTML=h;}}
+function art(k,d){const v=Math.round(((+P[k])+d)*10000)/10000;ayar(k,v)}
 function goster(p){P=p;for(const k in p){const r=$('r_'+k),n=$('n_'+k);if(r&&document.activeElement!==r)r.value=p[k];if(n&&document.activeElement!==n)n.value=+(+p[k]).toFixed(4);}}
 function msj(t){$('mesaj').textContent=t;clearTimeout(msj.z);msj.z=setTimeout(()=>$('mesaj').textContent='',3000)}
 async function ayar(k,v){try{const r=await fetch(`/ayar?${k}=${encodeURIComponent(v)}`);if(!r.ok)throw await r.text();goster(await r.json());msj(k+' = '+v)}catch(e){msj('hata: '+e)}}
@@ -141,7 +151,7 @@ async function dongu(){
   son=d.son;const ds=$('durum');ds.textContent=d.durum;ds.className='rozet '+d.durum;$('sebep').textContent=d.sebep;
   $('vAci').textContent=d.aci.toFixed(2)+'°';$('vJiro').textContent=d.jiro.toFixed(1);$('vU').textContent=d.u.toFixed(1)+' ('+d.uSol.toFixed(0)+'/'+d.uSag.toFixed(0)+')';
   $('vHiz').textContent=d.hiz.toFixed(2);$('vKonum').textContent=d.konum.toFixed(2);$('vIvme').textContent=d.aciIvme.toFixed(2)+'°';
-  $('baglanti').textContent='WiFi '+d.rssi+' dBm';
+  $('baglanti').textContent='WiFi '+d.rssi+' dBm';$('robotMesaj').textContent=d.mesaj?('Robot: '+d.mesaj):'';
   $('sistem').textContent=`döngü ${d.donguUs} µs (en çok ${d.donguMaxUs}) · jiro sıfırı ${d.jiroBias} °/s · integral ${d.integral} · pil ${d.pil} V · IMU ${d.imu?'var':'YOK'}`;
   for(const k of d.kayit){veri.push(k);if(kayit)kayit.push(k)}
   if(veri.length>500)veri.splice(0,veri.length-500);
