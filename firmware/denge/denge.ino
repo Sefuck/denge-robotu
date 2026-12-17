@@ -1,0 +1,488 @@
+// İlk denge firmware'i: tamamlayıcı filtre + PID (+ isteğe bağlı hız/konum geri beslemesi),
+// ESP32'nin sunduğu WiFi ayar sayfası (sayfa.h) ve güvenlik kilitleri.
+//
+// Donanım: firmware/donanim_testi ile 17 Aralık 2026'da doğrulanan pinler ve yönler.
+// İşaretler: eğim ileri = artı, motor komutu artı = ileri, enkoder ileri = artı.
+//
+// Durumlar:
+//   KAPALI  : sürücü EN LOW, motorlar enerjisiz.
+//   BEKLIYOR: "Başlat" basıldı, robot dik konuma (±bekleme açısı) getirilince DENGE'ye geçer.
+//   DENGE   : kontrolcü çalışıyor.
+//   TEST    : elle motor sürme (süreyle sınırlı).
+// Kesmeler (hepsi KAPALI'ya götürür, yeniden "Başlat" gerekir):
+//   |eğim - dik açı| > kesme açısı, IMU okunamadı, web bağlantısı koptu (kalp atışı açıksa),
+//   seri 's' / web "DUR".
+//
+// Seri 115200: s=dur, b=başlat, d=durum, c=CSV akışı aç/kapat, a=parametreleri yaz,
+//              k=parametreleri kaydet, "p <ad> <değer>" parametre değiştir.
+#include <Arduino.h>
+#include <Wire.h>
+#include <WiFi.h>
+#include <WebServer.h>
+#include <ESPmDNS.h>
+#include <Preferences.h>
+#include "wifi_ayar.h"
+#include "sayfa.h"
+
+// ---------------- Pinler ----------------
+const int PIN_SDA = 21, PIN_SCL = 22;
+const uint8_t MPU = 0x68;  // MPU6500 (WHO_AM_I 0x70), MPU6050 ile aynı yazmaçlar
+const int PIN_EN = 4;      // iki sürücünün R_EN+L_EN'i, 10k ile aşağı çekili
+const int SOL_RPWM = 27, SOL_LPWM = 14;
+const int SAG_RPWM = 16, SAG_LPWM = 17;
+const int SOL_A = 32, SOL_B = 33;
+const int SAG_A = 25, SAG_B = 26;
+const int PIN_PIL = 35;
+const float PIL_BOLUCU = (100.0f + 27.0f) / 27.0f;
+const bool SOL_TERS = false, SAG_TERS = true;  // sağ motor ayna takılı
+const float SAYIM_TUR = 440.0f;                 // 11 PPR x4 x 1:10, teker turu başına
+
+const int PWM_HZ = 20000, PWM_BIT = 10;  // 0..1023
+const float DT = 0.005f;                 // 200 Hz
+
+// ---------------- Parametreler ----------------
+struct Param { const char *ad; float *p; float min, max, vars; };
+float kp, ki, kd, kv, kx, kt, aciSifir, oluBolge, maxDoluluk, kesmeAci, beklemeAci, filtreTau,
+      jiroIsaret, aciIsaret, motorIsaret, solKazanc, sagKazanc, integralSinir, kalpAtisi, hizTau;
+Param PARAM[] = {
+  {"kp", &kp, 0, 60, 10.0f},            // %/derece
+  {"ki", &ki, 0, 200, 0.0f},            // %/(derece*s)
+  {"kd", &kd, 0, 5, 0.6f},              // %/(derece/s)
+  {"kv", &kv, -50, 50, 0.0f},           // %/(tur/s)   teker hızı (LQR ile aynı işaret: artı)
+  {"kx", &kx, -50, 50, 0.0f},           // %/tur       teker konumu
+  {"kt", &kt, 0, 50, 0.0f},             // %/tur       sol-sağ farkı (düz gitme)
+  {"aciSifir", &aciSifir, -20, 20, 0.0f},  // derece, dik duruş açısı (kalibrasyon)
+  {"oluBolge", &oluBolge, 0, 30, 0.0f},    // %, motoru döndürmeye başlatan doluluk
+  {"maxDoluluk", &maxDoluluk, 10, 90, 60.0f},
+  {"kesmeAci", &kesmeAci, 5, 60, 30.0f},   // derece
+  {"beklemeAci", &beklemeAci, 1, 15, 3.0f},
+  {"filtreTau", &filtreTau, 0.05f, 5, 0.5f},  // s, tamamlayıcı filtre zaman sabiti
+  {"jiroIsaret", &jiroIsaret, -1, 1, 1.0f},
+  {"aciIsaret", &aciIsaret, -1, 1, 1.0f},
+  {"motorIsaret", &motorIsaret, -1, 1, 1.0f},
+  {"solKazanc", &solKazanc, 0.5f, 1.5f, 1.0f},
+  {"sagKazanc", &sagKazanc, 0.5f, 1.5f, 1.0f},
+  {"integralSinir", &integralSinir, 0, 50, 15.0f},  // % (integral katkısının sınırı)
+  {"kalpAtisi", &kalpAtisi, 0, 1, 1.0f},  // 1: web sayfası 1,5 s susarsa motorları kes
+  {"hizTau", &hizTau, 0.005f, 1, 0.05f},  // s, teker hızı süzgeci
+};
+const int NPARAM = sizeof(PARAM) / sizeof(PARAM[0]);
+Preferences nvs;
+
+void varsayilan() { for (int i = 0; i < NPARAM; i++) *PARAM[i].p = PARAM[i].vars; }
+void yukle() {
+  nvs.begin("denge", true);
+  for (int i = 0; i < NPARAM; i++) *PARAM[i].p = nvs.getFloat(PARAM[i].ad, PARAM[i].vars);
+  nvs.end();
+}
+void kaydet() {
+  nvs.begin("denge", false);
+  for (int i = 0; i < NPARAM; i++) nvs.putFloat(PARAM[i].ad, *PARAM[i].p);
+  nvs.end();
+}
+bool paramAyarla(const String &ad, float v) {
+  for (int i = 0; i < NPARAM; i++)
+    if (ad == PARAM[i].ad) {
+      if (isnan(v)) return false;
+      *PARAM[i].p = constrain(v, PARAM[i].min, PARAM[i].max);
+      return true;
+    }
+  return false;
+}
+
+// ---------------- Enkoder ----------------
+volatile long sayacSol = 0, sayacSag = 0;
+volatile uint8_t durumSol = 0, durumSag = 0;
+const int8_t QTAB[16] = {0, 1, -1, 0, -1, 0, 0, 1, 1, 0, 0, -1, 0, -1, 1, 0};
+void IRAM_ATTR isrSol() {
+  uint8_t y = (digitalRead(SOL_A) << 1) | digitalRead(SOL_B);
+  sayacSol += QTAB[(durumSol << 2) | y]; durumSol = y;
+}
+void IRAM_ATTR isrSag() {
+  uint8_t y = (digitalRead(SAG_A) << 1) | digitalRead(SAG_B);
+  sayacSag += QTAB[(durumSag << 2) | y]; durumSag = y;
+}
+
+// ---------------- Motor ----------------
+void pwmYaz(int kanal, int d) { ledcWrite(kanal, d); }
+void motorYaz(int kr, int kl, float yuzde) {
+  int d = (int)(fabsf(yuzde) * ((1 << PWM_BIT) - 1) / 100.0f);
+  if (yuzde >= 0) { pwmYaz(kl, 0); pwmYaz(kr, d); }
+  else            { pwmYaz(kr, 0); pwmYaz(kl, d); }
+}
+void motorlar(float sol, float sag) {
+  motorYaz(0, 1, SOL_TERS ? -sol : sol);
+  motorYaz(2, 3, SAG_TERS ? -sag : sag);
+}
+
+// ---------------- IMU ----------------
+bool mpuYaz(uint8_t reg, uint8_t v) {
+  Wire.beginTransmission(MPU); Wire.write(reg); Wire.write(v);
+  return Wire.endTransmission() == 0;
+}
+bool mpuOku(int16_t *ay, int16_t *az, int16_t *gx) {
+  Wire.beginTransmission(MPU); Wire.write(0x3B);
+  if (Wire.endTransmission(false) != 0) return false;
+  if (Wire.requestFrom(MPU, (uint8_t)14) != 14) return false;
+  uint8_t b[14];
+  for (int i = 0; i < 14; i++) b[i] = Wire.read();
+  *ay = (b[2] << 8) | b[3]; *az = (b[4] << 8) | b[5]; *gx = (b[8] << 8) | b[9];
+  return true;
+}
+void mpuKur() {
+  mpuYaz(0x6B, 0x00);  // uyan
+  delay(50);
+  mpuYaz(0x19, 0x00);  // örnekleme 1 kHz
+  mpuYaz(0x1A, 0x03);  // DLPF ~44 Hz
+  mpuYaz(0x1B, 0x08);  // jiro ±500 °/s → 65,5 LSB/(°/s)
+  mpuYaz(0x1C, 0x00);  // ivme ±2 g
+}
+const float JIRO_LSB = 65.5f;
+
+// ---------------- Paylaşılan durum ----------------
+enum Durum { KAPALI, BEKLIYOR, DENGE, TEST };
+const char *DURUM_AD[] = {"KAPALI", "BEKLIYOR", "DENGE", "TEST"};
+volatile Durum durum = KAPALI;
+const char *volatile sebep = "acilis";
+volatile uint32_t sonKalp = 0;      // web sayfasından son istek (ms)
+volatile bool webBaslatti = false;
+volatile bool jiroKalIste = false;
+volatile bool dikIste = false;
+volatile bool sifirlaIste = false;
+volatile float testSol = 0, testSag = 0;
+volatile uint32_t testBitis = 0;
+float ileriKomut = 0, donusKomut = 0;  // % (elle sürüş, ileride Ö2)
+
+// Kontrol döngüsü çıktıları (web/seri için)
+volatile float aci = 0, aciIvme = 0, jiro = 0, u = 0, uSol = 0, uSag = 0, hiz = 0, konum = 0, pil = 0;
+volatile float jiroBias = 0, integral = 0;
+volatile uint32_t donguUs = 0, donguMaxUs = 0, imuHata = 0;
+volatile bool imuVar = false;
+
+// 50 Hz kayıt halkası
+struct Kayit { uint32_t t; float aci, jiro, u, hiz, konum; uint8_t d; };
+const int HALKA = 512;
+Kayit halka[HALKA];
+volatile uint32_t halkaSay = 0;
+portMUX_TYPE kilit = portMUX_INITIALIZER_UNLOCKED;
+bool csvAkis = false;
+
+void kes(const char *neden) {
+  digitalWrite(PIN_EN, LOW);
+  motorlar(0, 0);
+  if (durum != KAPALI) { sebep = neden; Serial.printf("# KESILDI: %s\n", neden); }
+  durum = KAPALI;
+  integral = 0;
+}
+
+void baslat(bool web) {
+  if (!imuVar) { sebep = "IMU yok"; return; }
+  integral = 0;
+  noInterrupts(); sayacSol = sayacSag = 0; interrupts();
+  webBaslatti = web;
+  sonKalp = millis();
+  durum = BEKLIYOR;
+  sebep = "dik konum bekleniyor";
+}
+
+// ---------------- Kontrol görevi (çekirdek 1, 200 Hz) ----------------
+void kontrolGorevi(void *) {
+  TickType_t son = xTaskGetTickCount();
+  long oncekiSol = 0, oncekiSag = 0;
+  float hizSuz = 0;
+  int dikSayac = 0, kayitBol = 0;
+  bool ilk = true;
+  for (;;) {
+    vTaskDelayUntil(&son, pdMS_TO_TICKS(5));
+    uint32_t t0 = micros();
+
+    // Jiro sıfır kalibrasyonu (yalnız KAPALI iken, 1 s hareketsiz)
+    if (jiroKalIste && durum == KAPALI) {
+      double top = 0; int n = 0;
+      for (int i = 0; i < 400; i++) {
+        int16_t ay, az, gx;
+        if (mpuOku(&ay, &az, &gx)) { top += gx; n++; }
+        delayMicroseconds(2500);
+      }
+      if (n > 100) jiroBias = top / n / JIRO_LSB;
+      jiroKalIste = false;
+      son = xTaskGetTickCount();
+      Serial.printf("# jiro sifiri = %.3f d/s\n", jiroBias);
+      continue;
+    }
+
+    int16_t ay, az, gx;
+    bool ok = mpuOku(&ay, &az, &gx);
+    if (!ok) {
+      imuHata++;
+      if (imuHata > 5) { imuVar = false; if (durum == DENGE || durum == BEKLIYOR) kes("IMU okunamadi"); }
+      continue;
+    }
+    imuHata = 0; imuVar = true;
+
+    // Eğim: MPU X ekseni etrafında; geri yatınca eksi, ileri artı.
+    float ai = aciIsaret * atan2f((float)ay, (float)az) * 57.29578f;
+    float g = jiroIsaret * aciIsaret * ((float)gx / JIRO_LSB - jiroBias);
+    if (ilk) { aci = ai; ilk = false; }
+    float alfa = filtreTau / (filtreTau + DT);
+    aci = alfa * (aci + g * DT) + (1 - alfa) * ai;
+    aciIvme = ai; jiro = g;
+
+    if (dikIste) { aciSifir = aci; dikIste = false; Serial.printf("# dik aci = %.2f\n", aciSifir); }
+
+    // Teker hız/konum (tur/s, tur), iki teker ortalaması
+    noInterrupts(); long sl = -sayacSol, sr = -sayacSag; interrupts();  // ileri = artı
+    if (sifirlaIste) { noInterrupts(); sayacSol = sayacSag = 0; interrupts(); sl = sr = 0; oncekiSol = oncekiSag = 0; sifirlaIste = false; }
+    float hAni = ((sl - oncekiSol) + (sr - oncekiSag)) * 0.5f / SAYIM_TUR / DT;
+    oncekiSol = sl; oncekiSag = sr;
+    float b = DT / (hizTau + DT);
+    hizSuz += b * (hAni - hizSuz);
+    hiz = hizSuz;
+    konum = (sl + sr) * 0.5f / SAYIM_TUR;
+    float fark = (sl - sr) / SAYIM_TUR;
+
+    float hata = aci - aciSifir;
+    Durum d = durum;
+
+    if ((d == DENGE || d == BEKLIYOR) && kalpAtisi > 0.5f && webBaslatti && millis() - sonKalp > 1500) {
+      kes("web baglantisi koptu"); d = KAPALI;
+    }
+
+    if (d == BEKLIYOR) {
+      digitalWrite(PIN_EN, LOW); motorlar(0, 0);
+      if (fabsf(hata) < beklemeAci) { if (++dikSayac > 40) {  // 0,2 s dik kalınca
+          dikSayac = 0; integral = 0;
+          noInterrupts(); sayacSol = sayacSag = 0; interrupts(); oncekiSol = oncekiSag = 0; hizSuz = 0;
+          durum = DENGE; d = DENGE; sebep = "dengede"; Serial.println("# DENGE basladi"); } }
+      else dikSayac = 0;
+      u = uSol = uSag = 0;
+    }
+
+    if (d == DENGE) {
+      if (fabsf(hata) > kesmeAci) { kes("egim kesme acisini asti"); u = uSol = uSag = 0; }
+      else {
+        float p = kp * hata, dd = kd * g;
+        float yeniI = integral + ki * hata * DT;
+        yeniI = constrain(yeniI, -integralSinir, integralSinir);
+        float ham = p + yeniI + dd + kv * hiz + kx * konum + ileriKomut;
+        // doyumda integrali dondur
+        if (fabsf(ham) < maxDoluluk || (ham > 0) != (hata > 0)) integral = yeniI;
+        ham = p + integral + dd + kv * hiz + kx * konum + ileriKomut;
+        ham *= motorIsaret;
+        // ölü bölge telafisi: |u|>=0,5'te işaretle ob ekle, altında doğrusal geçiş
+        float cik;
+        if (fabsf(ham) >= 0.5f) cik = ham + (ham > 0 ? oluBolge : -oluBolge);
+        else cik = ham * (0.5f + oluBolge) / 0.5f;
+        float don = -kt * fark + donusKomut;
+        float s1 = constrain((cik + don) * solKazanc, -maxDoluluk, maxDoluluk);
+        float s2 = constrain((cik - don) * sagKazanc, -maxDoluluk, maxDoluluk);
+        digitalWrite(PIN_EN, HIGH);
+        motorlar(s1, s2);
+        u = cik; uSol = s1; uSag = s2;
+      }
+    }
+
+    if (d == TEST) {
+      if ((int32_t)(millis() - testBitis) >= 0 || fabsf(hata) > 60) { kes("test bitti"); sebep = "test bitti"; u = uSol = uSag = 0; }
+      else {
+        float s1 = constrain(testSol, -maxDoluluk, maxDoluluk), s2 = constrain(testSag, -maxDoluluk, maxDoluluk);
+        digitalWrite(PIN_EN, HIGH); motorlar(s1, s2); uSol = s1; uSag = s2; u = (s1 + s2) / 2;
+      }
+    }
+    if (d == KAPALI) { digitalWrite(PIN_EN, LOW); motorlar(0, 0); u = uSol = uSag = 0; }
+
+    if (++kayitBol >= 4) {
+      kayitBol = 0;
+      portENTER_CRITICAL(&kilit);
+      Kayit &k = halka[halkaSay % HALKA];
+      k.t = millis(); k.aci = aci - aciSifir; k.jiro = g; k.u = u; k.hiz = hiz; k.konum = konum; k.d = (uint8_t)durum;
+      halkaSay++;
+      portEXIT_CRITICAL(&kilit);
+    }
+
+    uint32_t gecen = micros() - t0;
+    donguUs = gecen;
+    if (gecen > donguMaxUs) donguMaxUs = gecen;
+  }
+}
+
+// ---------------- Web ----------------
+WebServer sunucu(80);
+
+String paramJson() {
+  String s = "{";
+  for (int i = 0; i < NPARAM; i++) {
+    if (i) s += ",";
+    s += "\""; s += PARAM[i].ad; s += "\":"; s += String(*PARAM[i].p, 4);
+  }
+  return s + "}";
+}
+
+void webDurum() {
+  sonKalp = millis();
+  uint32_t son = sunucu.hasArg("son") ? strtoul(sunucu.arg("son").c_str(), nullptr, 10) : 0;
+  String s;
+  s.reserve(6000);
+  s = "{\"durum\":\""; s += DURUM_AD[durum]; s += "\",\"sebep\":\""; s += sebep;
+  s += "\",\"aci\":"; s += String(aci - aciSifir, 2);
+  s += ",\"aciHam\":"; s += String(aci, 2);
+  s += ",\"aciIvme\":"; s += String(aciIvme, 2);
+  s += ",\"jiro\":"; s += String(jiro, 1);
+  s += ",\"u\":"; s += String(u, 1);
+  s += ",\"uSol\":"; s += String(uSol, 1);
+  s += ",\"uSag\":"; s += String(uSag, 1);
+  s += ",\"hiz\":"; s += String(hiz, 3);
+  s += ",\"konum\":"; s += String(konum, 3);
+  s += ",\"integral\":"; s += String(integral, 2);
+  s += ",\"jiroBias\":"; s += String(jiroBias, 3);
+  s += ",\"pil\":"; s += String(pil, 2);
+  s += ",\"donguUs\":"; s += donguUs;
+  s += ",\"donguMaxUs\":"; s += donguMaxUs;
+  s += ",\"imu\":"; s += imuVar ? "true" : "false";
+  s += ",\"rssi\":"; s += WiFi.RSSI();
+  // yeni kayıtlar: [t, aci, jiro, u, hiz, konum, durum]
+  s += ",\"kayit\":[";
+  portENTER_CRITICAL(&kilit);
+  uint32_t n = halkaSay;
+  portEXIT_CRITICAL(&kilit);
+  if (son > n || n - son > 100) son = n > 100 ? n - 100 : 0;
+  for (uint32_t i = son; i < n; i++) {
+    portENTER_CRITICAL(&kilit);
+    Kayit k = halka[i % HALKA];
+    portEXIT_CRITICAL(&kilit);
+    if (i > son) s += ",";
+    s += "["; s += k.t; s += ","; s += String(k.aci, 2); s += ","; s += String(k.jiro, 1); s += ",";
+    s += String(k.u, 1); s += ","; s += String(k.hiz, 3); s += ","; s += String(k.konum, 3); s += ","; s += k.d; s += "]";
+  }
+  s += "],\"son\":"; s += n; s += "}";
+  sunucu.send(200, "application/json", s);
+}
+
+void webAyar() {
+  sonKalp = millis();
+  String hatali;
+  for (int i = 0; i < sunucu.args(); i++) {
+    if (!paramAyarla(sunucu.argName(i), sunucu.arg(i).toFloat())) hatali += sunucu.argName(i) + " ";
+  }
+  if (hatali.length()) { sunucu.send(400, "text/plain", "bilinmeyen: " + hatali); return; }
+  sunucu.send(200, "application/json", paramJson());
+}
+
+void webKomut() {
+  sonKalp = millis();
+  String c = sunucu.arg("c");
+  if (c == "dur") { kes("web DUR"); sebep = "web DUR"; }
+  else if (c == "baslat") baslat(true);
+  else if (c == "dik") dikIste = true;
+  else if (c == "jirokal") { if (durum == KAPALI) jiroKalIste = true; else { sunucu.send(409, "text/plain", "once DUR"); return; } }
+  else if (c == "sifirla") sifirlaIste = true;
+  else if (c == "kaydet") kaydet();
+  else if (c == "yukle") yukle();
+  else if (c == "varsayilan") varsayilan();
+  else if (c == "maxsifirla") donguMaxUs = 0;
+  else if (c == "test") {
+    if (durum != KAPALI) { sunucu.send(409, "text/plain", "once DUR"); return; }
+    testSol = constrain(sunucu.arg("sol").toFloat(), -60, 60);
+    testSag = constrain(sunucu.arg("sag").toFloat(), -60, 60);
+    int ms = constrain(sunucu.arg("ms").toInt(), 50, 3000);
+    testBitis = millis() + ms;
+    webBaslatti = true; sonKalp = millis();
+    durum = TEST; sebep = "motor testi";
+  } else if (c == "surus") {
+    ileriKomut = constrain(sunucu.arg("ileri").toFloat(), -20, 20);
+    donusKomut = constrain(sunucu.arg("donus").toFloat(), -20, 20);
+  } else { sunucu.send(400, "text/plain", "bilinmeyen komut"); return; }
+  sunucu.send(200, "application/json", paramJson());
+}
+
+// ---------------- Seri ----------------
+void durumYaz() {
+  Serial.printf("durum=%s (%s) aci=%.2f ivmeAci=%.2f jiro=%.1f u=%.1f hiz=%.3f konum=%.3f pil=%.2f dongu=%lu/%luus IP=%s / %s\n",
+                DURUM_AD[durum], (const char *)sebep, aci - aciSifir, aciIvme, jiro, u, hiz, konum, pil,
+                (unsigned long)donguUs, (unsigned long)donguMaxUs,
+                WiFi.localIP().toString().c_str(), WiFi.softAPIP().toString().c_str());
+}
+void seriIsle() {
+  if (!Serial.available()) return;
+  String c = Serial.readStringUntil('\n'); c.trim();
+  if (!c.length()) return;
+  char k = c.charAt(0);
+  if (k == 's') { kes("seri DUR"); sebep = "seri DUR"; }
+  else if (k == 'b') baslat(false);
+  else if (k == 'd') durumYaz();
+  else if (k == 'c') csvAkis = !csvAkis;
+  else if (k == 'a') Serial.println(paramJson());
+  else if (k == 'k') { kaydet(); Serial.println("# kaydedildi"); }
+  else if (k == 'p') {
+    char ad[24]; float v;
+    if (sscanf(c.c_str() + 1, "%23s %f", ad, &v) == 2 && paramAyarla(ad, v)) Serial.printf("# %s=%.4f\n", ad, v);
+    else Serial.println("# hatali parametre");
+  }
+  Serial.println("# hazir");
+}
+
+// ---------------- Kurulum ----------------
+void setup() {
+  pinMode(PIN_EN, OUTPUT); digitalWrite(PIN_EN, LOW);
+  ledcSetup(0, PWM_HZ, PWM_BIT); ledcAttachPin(SOL_RPWM, 0);
+  ledcSetup(1, PWM_HZ, PWM_BIT); ledcAttachPin(SOL_LPWM, 1);
+  ledcSetup(2, PWM_HZ, PWM_BIT); ledcAttachPin(SAG_RPWM, 2);
+  ledcSetup(3, PWM_HZ, PWM_BIT); ledcAttachPin(SAG_LPWM, 3);
+  motorlar(0, 0);
+
+  Serial.begin(115200);
+  delay(200);
+  varsayilan();
+  yukle();
+
+  pinMode(SOL_A, INPUT_PULLUP); pinMode(SOL_B, INPUT_PULLUP);
+  pinMode(SAG_A, INPUT_PULLUP); pinMode(SAG_B, INPUT_PULLUP);
+  durumSol = (digitalRead(SOL_A) << 1) | digitalRead(SOL_B);
+  durumSag = (digitalRead(SAG_A) << 1) | digitalRead(SAG_B);
+  attachInterrupt(SOL_A, isrSol, CHANGE); attachInterrupt(SOL_B, isrSol, CHANGE);
+  attachInterrupt(SAG_A, isrSag, CHANGE); attachInterrupt(SAG_B, isrSag, CHANGE);
+  analogSetPinAttenuation(PIN_PIL, ADC_11db);
+
+  Wire.begin(PIN_SDA, PIN_SCL, 400000);
+  Wire.setTimeOut(5);
+  mpuKur();
+  jiroKalIste = true;  // açılışta 1 s jiro sıfırı: robotu kıpırdatma
+
+  // WiFi: kendi ağı her zaman açık; wifi_gizli.h varsa ev/telefon ağına da bağlanır
+  WiFi.mode(WIFI_AP_STA);
+  WiFi.softAP(AP_ADI, AP_SIFRE);
+#ifdef EV_AGI
+  WiFi.begin(EV_AGI, EV_SIFRE);
+  uint32_t t0 = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - t0 < 8000) delay(100);
+#endif
+  WiFi.setSleep(false);
+  MDNS.begin("denge");
+
+  sunucu.on("/", []() { sunucu.send_P(200, "text/html; charset=utf-8", SAYFA); });
+  sunucu.on("/durum", webDurum);
+  sunucu.on("/ayar", webAyar);
+  sunucu.on("/komut", webKomut);
+  sunucu.on("/param", []() { sunucu.send(200, "application/json", paramJson()); });
+  sunucu.begin();
+
+  xTaskCreatePinnedToCore(kontrolGorevi, "kontrol", 4096, nullptr, 20, nullptr, 1);
+
+  Serial.printf("DENGE FIRMWARE HAZIR. Robot agi: %s / %s -> http://%s\n", AP_ADI, AP_SIFRE,
+                WiFi.softAPIP().toString().c_str());
+  if (WiFi.status() == WL_CONNECTED) Serial.printf("Ev agi IP: http://%s  (http://denge.local)\n", WiFi.localIP().toString().c_str());
+  else Serial.println("Ev agina bagli degil (wifi_gizli.h yok ya da baglanamadi).");
+  Serial.println("# hazir");
+}
+
+uint32_t sonPil = 0, sonCsv = 0;
+void loop() {
+  sunucu.handleClient();
+  seriIsle();
+  if (millis() - sonPil > 500) { sonPil = millis(); pil = analogReadMilliVolts(PIN_PIL) * PIL_BOLUCU / 1000.0f; }
+  if (csvAkis && millis() - sonCsv >= 20) {
+    sonCsv = millis();
+    Serial.printf("%lu,%.2f,%.1f,%.1f,%.3f,%.3f,%d\n", (unsigned long)millis(), aci - aciSifir, jiro, u, hiz, konum, (int)durum);
+  }
+  delay(1);
+}
