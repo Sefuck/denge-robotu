@@ -45,7 +45,7 @@ struct Param { const char *ad; float *p; float min, max, vars; };
 float kp, ki, kd, kv, kx, kt, aciSifir, oluSol, oluSag, oluRampa, maxDoluluk, kesmeAci, beklemeAci, filtreTau,
       jiroIsaret, aciIsaret, motorIsaret, solKazanc, sagKazanc, integralSinir, kalpAtisi, hizTau,
       hizPencereMs, dSuzgecHz, cikisSuzgecHz, egimSinir, hizKaynak, sagTekKanal, ktd, profilHiz, profilIvme,
-      donHiz, donIvme, tekerArasi;
+      donHiz, donIvme, tekerArasi, sagEnkYon;
 Param PARAM[] = {
   {"kp", &kp, 0, 60, 10.0f},            // %/derece
   {"ki", &ki, 0, 200, 0.0f},            // %/(derece*s)
@@ -81,6 +81,7 @@ Param PARAM[] = {
   {"donHiz", &donHiz, 0.1f, 5, 1.0f},            // tur/s, dönüşte sol-sağ fark hızı
   {"donIvme", &donIvme, 0.1f, 10, 2.0f},         // tur/s²
   {"tekerArasi", &tekerArasi, 0.1f, 0.4f, 0.20f}, // m, iki teker temas noktası arası (dönüş açısı için)
+  {"sagEnkYon", &sagEnkYon, -1, 1, -1.0f},       // sağ enkoder iki kanalda sayım yönü (A/B kablo sırası)
 };
 const int NPARAM = sizeof(PARAM) / sizeof(PARAM[0]);
 Preferences nvs;
@@ -118,6 +119,7 @@ volatile int8_t sonYon[2] = {1, 1};
 // 18 Aralık: sağ A kanalı (GPIO 25) sinyal vermiyor. sagTekKanal=1 iken sağ teker yalnız B kenarlarından
 // sayılır (kenar başına 2 sayım, tur başına yine ~440) ve yön sol tekerden alınır (denge/düz gidişte aynı yön).
 volatile bool sagTekKanalV = true;
+volatile int8_t sagEnkYonV = 1;  // 18 Ara akşam: onarımdan sonra sağ enkoder A/B yer değiştirdi
 void IRAM_ATTR isrSol() {
   uint8_t y = (digitalRead(SOL_A) << 1) | digitalRead(SOL_B);
   uint8_t f = y ^ durumSol; if (f & 2) kenar[0][0]++; if (f & 1) kenar[0][1]++;
@@ -134,7 +136,7 @@ void IRAM_ATTR isrSag() {
     durumSag = y;
     return;
   }
-  int8_t a = QTAB[(durumSag << 2) | y];
+  int8_t a = QTAB[(durumSag << 2) | y] * sagEnkYonV;
   if (f == 3) { gecersiz[1]++; sayacSag += 2 * sonYon[1]; } else if (a) { sayacSag += a; sonYon[1] = a; }
   durumSag = y;
 }
@@ -645,6 +647,7 @@ void setup() {
 uint32_t sonPil = 0, sonCsv = 0;
 void loop() {
   sagTekKanalV = sagTekKanal > 0.5f;
+  sagEnkYonV = sagEnkYon < 0 ? -1 : 1;
   sunucu.handleClient();
   seriIsle();
   if (millis() - sonPil > 500) { sonPil = millis(); pil = analogReadMilliVolts(PIN_PIL) * PIL_BOLUCU / 1000.0f; }
