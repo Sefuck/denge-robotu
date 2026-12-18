@@ -33,6 +33,7 @@ const int SAG_RPWM = 16, SAG_LPWM = 17;
 const int SOL_A = 32, SOL_B = 33;
 const int SAG_A = 25, SAG_B = 26;
 const int PIN_PIL = 35;
+const int PIN_DUGME = 0;   // ESP32 kartındaki BOOT düğmesi: bas = başlat / durdur (bilgisayarsız, telefonsuz)
 const float PIL_BOLUCU = (100.0f + 27.0f) / 27.0f;
 const bool SOL_TERS = false, SAG_TERS = true;  // sağ motor ayna takılı
 const float SAYIM_TUR = 440.0f;                 // 11 PPR x4 x 1:10, teker turu başına
@@ -591,6 +592,7 @@ void seriIsle() {
 // ---------------- Kurulum ----------------
 void setup() {
   pinMode(PIN_EN, OUTPUT); digitalWrite(PIN_EN, LOW);
+  pinMode(PIN_DUGME, INPUT_PULLUP);
   ledcSetup(0, PWM_HZ, PWM_BIT); ledcAttachPin(SOL_RPWM, 0);
   ledcSetup(1, PWM_HZ, PWM_BIT); ledcAttachPin(SOL_LPWM, 1);
   ledcSetup(2, PWM_HZ, PWM_BIT); ledcAttachPin(SAG_RPWM, 2);
@@ -645,7 +647,20 @@ void setup() {
 }
 
 uint32_t sonPil = 0, sonCsv = 0;
+uint32_t dugmeZaman = 0;
+bool dugmeOnceki = true;
+void dugmeIsle() {
+  bool b = digitalRead(PIN_DUGME);  // basılıyken LOW
+  if (!b && dugmeOnceki && millis() - dugmeZaman > 400) {
+    dugmeZaman = millis();
+    if (durum == KAPALI) { baslat(false); Serial.println("# dugme: BASLAT"); }
+    else { kes("dugme DUR"); sebep = "dugme DUR"; }
+  }
+  dugmeOnceki = b;
+}
+
 void loop() {
+  dugmeIsle();
   sagTekKanalV = sagTekKanal > 0.5f;
   sagEnkYonV = sagEnkYon < 0 ? -1 : 1;
   sunucu.handleClient();
