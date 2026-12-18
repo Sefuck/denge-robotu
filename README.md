@@ -4,7 +4,9 @@
 
 1. **Toplantı özeti (1 sayfa):** [docs/hafta03_toplanti_ozeti.md](docs/hafta03_toplanti_ozeti.md)
 2. **Tam belge (hesaplar, şekiller, kaynaklar):** [docs/hafta03_model_tork_km.md](docs/hafta03_model_tork_km.md)
-3. **Kod ve parametreler:** [`parametreler.toml`](parametreler.toml), [`denge/`](denge/), [`tests/`](tests/) (aşağıda)
+3. **Robottaki firmware (denge + hareket + ayar sayfası):** [firmware/BENIOKU.md](firmware/BENIOKU.md)
+4. **Telefon uygulaması için robot arayüzü:** [docs/robot_arayuzu.md](docs/robot_arayuzu.md)
+5. **Kod ve parametreler:** [`parametreler.toml`](parametreler.toml), [`denge/`](denge/), [`tests/`](tests/) (aşağıda)
 
 | Hafta | Danışman teslimatı | Özet | Tam belge | Durum |
 |---|---|---|---|---|
@@ -15,7 +17,7 @@
 YTÜ EEF ÇDTP 2026-2027 Güz, *İki Tekerlekli Ev İçi Hasta Destek Robotu*.
 Sefa Nurali Uçak (23015008): robot dinamiği, durum kestirimi, denge/hareket kontrolü, yükle kararlılık.
 
-Teker ve batarya henüz alınmadı; motorlar (JGB37-520 12 V 1000 RPM) alındı ama ölçülmedi. Kontrolcü ve kestirici yalnız simülasyonda (§12) çalıştı. Hiçbir fiziksel parametre ölçülmedi. Bütün parametreler tek dosyada,
+Robot kuruldu; firmware (`firmware/denge/`) 18 Aralık 2026'da yüksüz denge, 0,5 m ileri/geri ve 90° dönüşü robotta gösterdi. Kazançlar dijital ikizde firmware'in birebir kopyasıyla (`denge/ikiz/firmware_pid.py`) seçildi. Belgedeki (§1–§12) model parametreleri henüz ölçümle güncellenmedi. Bütün parametreler tek dosyada,
 kaynaklarıyla birlikte tutulur: [`parametreler.toml`](parametreler.toml). Durumlar: `ön liste` (ön malzeme listesi,
 cdtp-robot.netlify.app'teki referans malzeme listesinden derlendi; Mete'nin seçimiyle kesinleşecek), `doğrulanamadı`
 (rcdrone motor referans tablosu), `tahmini` (listede olmayan değerler).
@@ -69,6 +71,8 @@ Her hafta: yeni şablonları `docs/sablon/` altına ekle, yukarıdaki hafta tabl
 | `denge/kutle_merkezi.py` | KM, atalet tensörü, yere değme açısı, yuvadaki özgül kuvvet |
 | `denge/yuva_analizi.py` | Kutulu/kutusuz KM, kutu kayması, KM yüksekliği taraması, yuva seçenekleri |
 | `denge/ikiz/` | Dijital ikiz (§12): `fizik` (7 serbestlikli model, teker kayması, dişli boşluğu, motor, pil), `sensorler` (MPU6050, enkoder), `kestirim` (Kalman, tamamlayıcı; ESP32'ye taşınabilir), `kontrol` (PID, LQI, çıkış katı; ESP32'ye taşınabilir), `senaryolar` (Ö1-1 … Ö2, geçti/kaldı, düşme nedeni), `toplu`, `cizim` (grafik, GIF), `rapor_bolumu` |
+| `denge/ikiz/firmware_pid.py` | Robottaki firmware kontrolcüsünün ikizde birebir benzetimi ve kazanç taraması (`python -m denge.ikiz.firmware_pid --tara lqr`) |
+| `firmware/denge/` | ESP32 firmware'i: kestirim, denge/hareket kontrolü, WiFi ayar sayfası, HTTP arayüzü ([BENIOKU](firmware/BENIOKU.md)) |
 | `docs/simulasyon/sonuclar.csv` | Simülasyonun her koşusu ve alt testi: sonuç, metrikler, kalma nedeni (üretilir) |
 | `denge/sekiller.py`, `denge/rapor.py`, `denge/pdf.py` | Şekiller, belge ve özet üretimi, PDF çevirisi |
 | `docs/sablon/` | Tam belge ve özet şablonları, PDF stilleri |
