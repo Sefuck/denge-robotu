@@ -22,3 +22,6 @@ cikti/
 # PlatformIO derleme çıktısı ve WiFi şifresi
 .pio/
 firmware/**/wifi_gizli.h
+
+# Robot test kayıtları (seri port logları) yerelde tutulur
+kayitlar/
