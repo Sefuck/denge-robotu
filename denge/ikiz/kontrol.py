@@ -285,20 +285,6 @@ def donus_lqr_tasarla(p, Q, R, Ts: float):
     return np.linalg.solve(Rm + Bd.T @ P @ Bd, Bd.T @ P @ Ad).ravel()
 
 
-def motora_gore_tasarla(a: KontrolAyarlari, p, Ts: float) -> KontrolAyarlari:
-    """Aynı Q ve R ağırlıklarıyla, verilen modele (ör. başka bir motorun yansıyan rotor ataleti) göre LQR ve ileri besleme.
-
-    Aday motorları adil karşılaştırmak için: her motor kendi modeline göre ayarlanmış kontrolcüyle sınanır.
-    """
-    from dataclasses import replace
-
-    from .ayarlar import ileri_besleme_katsayilari
-
-    K = tuple(float(k) for k in lqr_tasarla(p, a.lqr_Q, a.lqr_R, Ts))
-    Kp = tuple(float(k) for k in donus_lqr_tasarla(p, a.lqr_Q_donus, a.lqr_R_donus, Ts))
-    return replace(a, lqr_K=K, lqr_K_donus=Kp, ileri_besleme=ileri_besleme_katsayilari(p))
-
-
 def kapali_cevrim_ozdegerleri(p, K, Ts: float, gecikme_adimi: int = 0):
     """u = −K x ile ayrık kapalı çevrimin özdeğerleri; gecikme_adimi kadar örnek gecikmeli giriş (artırılmış durum)."""
     import numpy as np

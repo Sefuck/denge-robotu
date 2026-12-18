@@ -71,14 +71,12 @@ def test_serbest_dusme_acik_cevrim_simulasyonuyla_ortusur(p, mot):
 
 def test_motor_sabitleri_veri_sayfasiyla_tutarli(tasarim, mot):
     """Boşta kararlı devir = veri sayfasındaki devir (12 V); durma akımı = V/R; sürtünme = K_t I0."""
-    for ad, n0 in (("1000", 1000.0), ("530", 530.0), ("333", 333.0)):
-        m = mot[ad]
-        assert m.kararli_devir(12.0) * 60 / (2 * math.pi) == pytest.approx(n0, rel=1e-6)
-        assert 12.0 / m.R == pytest.approx(2.3, rel=1e-6)
-        assert m.tau_f == pytest.approx(m.K_t * 0.12)
-        assert m.cpr == 4 * 11 * m.N
-    # Yansıyan atalet N² ile büyür
-    assert mot["333"].J_m / mot["1000"].J_m == pytest.approx(9.0)
+    m = mot["1000"]
+    assert m.kararli_devir(12.0) * 60 / (2 * math.pi) == pytest.approx(1000.0, rel=1e-6)
+    assert 12.0 / m.R == pytest.approx(2.3, rel=1e-6)
+    assert m.tau_f == pytest.approx(m.K_t * 0.12)
+    assert m.cpr == 4 * 11 * m.N == 440
+    assert m.J_m == pytest.approx(tasarim.d("ikiz.rotor_ataleti_motor") * m.N**2)  # yansıyan atalet N² ile büyür
 
 
 def test_kilitlenmede_akim_ve_pil_gerilim_dusumu(p, mot):
@@ -305,13 +303,6 @@ def test_degerlendirici_kutu_ve_durma_olcutlerini_uygular(tasarim, ay):
     assert not d["gecti"] and kosul["Kutu düşmez"] is False and "Kutu düşmez" in d["alt"][0]["neden"]
     kutusuz = S.calistir(tasarim, "O1-1", S.Kurulum(kutulu=False), ay, sure=31.0)
     assert all(ad != "Kutu düşmez" for ad, _, _ in S.degerlendir(kutusuz, ay)["alt"][0]["kosullar"])
-
-
-def test_aday_motorda_lqr_motora_gore_yeniden_tasarlanir(tasarim, ay, mot):
-    p = ayarlar.govde(tasarim, True, mot["333"]).p
-    yeni = kontrol.motora_gore_tasarla(ay.kontrol, p, ay.zaman.Ts)
-    assert yeni.lqr_K != ay.kontrol.lqr_K and abs(yeni.lqr_K[3]) > abs(ay.kontrol.lqr_K[3])  # büyük J_m → büyük θ̇ kazancı
-    assert yeni.pid_aci == ay.kontrol.pid_aci
 
 
 def test_sinirsiz_kisit_tutunmaz_ve_surtunmesiz_motorda_cikis_kati_calisir(p, mot, ay):

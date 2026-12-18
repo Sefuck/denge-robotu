@@ -5,7 +5,6 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, replace
 
-from .. import motor as motor_modulu
 from .. import satin_alinan
 from ..kutle_merkezi import denge_acisi, yere_degme_acilari
 from ..model import ModelParametreleri
@@ -133,7 +132,7 @@ def ikiz_ayarlari(t) -> IkizAyarlari:
         mu=_d(t, "zemin.surtunme"),
         bosluk=_d(t, "ikiz.reduktor_boslugu"),
         R_ic=_d(t, "ikiz.pil_ic_direnci"),
-        I_lojik=_d(t, "guc.lojik_gucu") / V["nominal"],
+        I_lojik=_d(t, "ikiz.lojik_gucu") / V["nominal"],
         surucu_olu_bolge=_d(t, "ikiz.surucu_olu_bolge"),
         pwm_adimi=1 / 1023,  # ESP32 LEDC, 10 bit, 20 kHz [öneri]
         dt=_d(t, "simulasyon.fizik_adimi"),
@@ -216,19 +215,14 @@ def ikiz_ayarlari(t) -> IkizAyarlari:
 
 
 # ---------------------------------------------------------------------------
-# Motorlar: satın alınan (ölçüm varsa ölçümle) ve satıcı serisindeki 530 / 333 RPM adayları
+# Motor: kullanılan JGB37-520 1000 RPM (ölçüm varsa ölçümle)
 # ---------------------------------------------------------------------------
-MOTOR_ADLARI = {"1000": "1000 RPM (1:10), satın alınan", "530": "530 RPM (1:19)", "333": "333 RPM (1:30)"}
+MOTOR_ADLARI = {"1000": "1000 RPM (1:10)"}
 
 
 def motorlar(t, J_rotor: float | None = None) -> dict[str, Motor]:
     J = t.d("ikiz.rotor_ataleti_motor") if J_rotor is None else J_rotor
-    seri = {round(x.reduksiyon): x for x in motor_modulu.satici_serisi_adaylari(t)}
-    return {
-        "1000": motor_adaydan(satin_alinan.aday(t), J, MOTOR_ADLARI["1000"]),
-        "530": motor_adaydan(seri[19], J, MOTOR_ADLARI["530"]),
-        "333": motor_adaydan(seri[30], J, MOTOR_ADLARI["333"]),
-    }
+    return {"1000": motor_adaydan(satin_alinan.aday(t), J, MOTOR_ADLARI["1000"])}
 
 
 @dataclass(frozen=True)

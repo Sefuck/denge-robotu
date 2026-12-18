@@ -1,9 +1,8 @@
-"""Motor tork/devir ve enkoder gereksinimleri; motor adayı değerlendirme.
+"""Motor tork/devir ve enkoder gereksinimleri; kullanılan motorun değerlendirilmesi.
 
 Tüm torklar TEKER MİLİNDE (redüktör çıkışında) verilir. "Toplam" iki motorun toplamı,
 "motor başı" tek motor içindir. Komut satırı:
-    python -m denge.motor --ad "Aday-1" --gerilim 12 --bosta-devir 300 \
-        --durma-torku 8 --tork-birimi kgcm --durma-akimi 3 --bosta-akim 0.2 --reduksiyon 30 --ppr 11
+    python -m denge.motor
 """
 
 from __future__ import annotations
@@ -244,26 +243,11 @@ class MotorAdayi:
         return self.bosta_akim + tau / self.motor_modeli().K_t
 
 
-def aday_tasarimdan(tasarim, onek: str = "motor_adayi") -> MotorAdayi:
-    """parametreler.toml'daki [motor_adayi] (ya da `onek` ile verilen, ör. motor_satin_alinan) kaydı."""
+def aday_tasarimdan(tasarim, onek: str = "motor_satin_alinan") -> MotorAdayi:
+    """parametreler.toml'daki [motor_satin_alinan] (ya da `onek` ile verilen) kaydı."""
     d = lambda k: tasarim.d(f"{onek}.{k}")
     return MotorAdayi(d("ad"), d("gerilim"), d("bosta_devir"), d("durma_torku"), d("durma_akimi"), d("bosta_akim"),
                       d("reduksiyon"), d("ppr"))
-
-
-def seri_adaylari(tasarim) -> list[MotorAdayi]:
-    """[motor_serisi] tablosundaki her oran için bir aday (aynı motor gövdesi, aynı gerilim ve PPR)."""
-    d = lambda k: tasarim.d(f"motor_serisi.{k}")
-    V, ppr = tasarim.d("motor_adayi.gerilim"), tasarim.d("motor_adayi.ppr")
-    return [MotorAdayi(f"1:{N:g} ({n0:g} dev/dk)", V, n0, ts * KGFCM, d("durma_akimi"), d("bosta_akim"), N, ppr)
-            for N, n0, ts in zip(d("reduksiyon"), d("bosta_devir"), d("durma_torku_kgfcm"))]
-
-
-def satici_serisi_adaylari(tasarim) -> list[MotorAdayi]:
-    """[motor_satici_serisi]: satın alınan motorun satıcısının veri sayfasındaki 12 V serisi."""
-    d = lambda k: tasarim.d(f"motor_satici_serisi.{k}")
-    return [MotorAdayi(f"1:{N:g} ({n0:g} dev/dk)".replace(".", ","), 12.0, n0, ts * KGFCM, d("durma_akimi"), d("bosta_akim"), N, 11)
-            for N, n0, ts in zip(d("reduksiyon"), d("bosta_devir"), d("durma_torku_kgfcm"))]
 
 
 def pwm_orani(aday: MotorAdayi, V_bat: float, n: float, tau: float) -> float:
@@ -273,43 +257,6 @@ def pwm_orani(aday: MotorAdayi, V_bat: float, n: float, tau: float) -> float:
     """
     mm = aday.motor_modeli()
     return (mm.R * (aday.bosta_akim + tau / mm.K_t) + mm.K_e * n * 2 * math.pi / 60) / V_bat
-
-
-def oran_taramasi(adaylar: list[MotorAdayi], gereksinim: dict, gerilim: float) -> list[dict]:
-    """Her oranın gereksinim noktalarını verilen besleme geriliminde karşılayıp karşılamadığı."""
-    satirlar = []
-    for a in adaylar:
-        n0, ts = a.egriler(gerilim)
-        sonuc = {"aday": a, "n0": n0, "ts": ts, "cpr": 4 * a.ppr * a.reduksiyon}
-        for anahtar in ("nokta_A", "nokta_A0", "nokta_A_asgari", "nokta_B"):
-            n, tau = gereksinim[anahtar]
-            sonuc[anahtar] = (a.tork(n, gerilim), a.tork(n, gerilim) >= tau)
-        sonuc["tum_SF"] = sonuc["nokta_A"][1] and sonuc["nokta_B"][1]
-        sonuc["tum_SFsiz"] = sonuc["nokta_A0"][1] and sonuc["nokta_B"][1]
-        satirlar.append(sonuc)
-    return satirlar
-
-
-def oran_araligi(adaylar: list[MotorAdayi], gereksinim: dict, gerilim: float, anahtar: str = "nokta_A") -> dict:
-    """Seriye uydurulan sürekli modelle (τ_s ≈ c·N, n0 ≈ K/N, nominal gerilimde) `anahtar` ve B
-    noktalarını birlikte karşılayan oran aralığı. Uygun oran yoksa None döner."""
-    N = np.array([a.reduksiyon for a in adaylar])
-    ts = np.array([a.durma_torku for a in adaylar])
-    n0 = np.array([a.bosta_devir for a in adaylar])
-    c = float(N @ ts / (N @ N))  # orijinden geçen en küçük kareler
-    K = float(np.mean(n0 * N))
-    oran = gerilim / adaylar[0].gerilim
-    izgara = np.linspace(1.0, 150.0, 14901)
-    uygun = np.ones_like(izgara, bool)
-    for k in (anahtar, "nokta_B"):
-        n, tau = gereksinim[k]
-        n0_g = K / izgara * oran
-        uygun &= (c * izgara * oran * np.clip(1 - n / n0_g, 0, None)) >= tau
-    if not uygun.any():
-        return {"c": c, "K": K, "aralik": None}
-    secili = izgara[uygun]
-    return {"c": c, "K": K, "aralik": (float(secili.min()), float(secili.max())),
-            "devir_12V": (K / float(secili.max()), K / float(secili.min()))}
 
 
 def gereken_sf(aday: MotorAdayi, gereksinim: dict, gerilim: float) -> float:
@@ -352,54 +299,13 @@ def degerlendir(aday: MotorAdayi, gereksinim: dict, gerilimler: dict, V: float |
 
 
 def _ana():
+    from . import satin_alinan
     from .parametreler import Tasarim
 
-    ap = argparse.ArgumentParser(description="Motor adayını 3. hafta gereksinimlerine göre değerlendirir.")
-    ap.add_argument("--ad", default="Aday")
-    ap.add_argument("--dosyadaki-aday", action="store_true", help="parametreler.toml'daki [motor_adayi] kaydını kullan")
-    ap.add_argument("--oran-taramasi", action="store_true", help="[motor_serisi] oranlarını da tara")
-    ap.add_argument("--satin-alinan", action="store_true", help="satın alınan motoru (ölçüm varsa ölçümle) boş ve dolu pilde sına")
-    ap.add_argument("--yan-yana", action="store_true", help="satıcı serisinin 1:10 / 1:19 / 1:30 oranlarını yan yana karşılaştır")
-    ap.add_argument("--gerilim", type=float, help="nominal gerilim [V]")
-    ap.add_argument("--bosta-devir", type=float, help="boşta çıkış devri [dev/dk]")
-    ap.add_argument("--durma-torku", type=float)
-    ap.add_argument("--tork-birimi", choices=["Nm", "kgcm"], default="kgcm")
-    ap.add_argument("--durma-akimi", type=float, help="[A]")
-    ap.add_argument("--bosta-akim", type=float, default=0.0, help="[A]")
-    ap.add_argument("--reduksiyon", type=float, default=float("nan"))
-    ap.add_argument("--ppr", type=float, default=float("nan"), help="motor milinde enkoder darbe/devir")
-    ap.add_argument("--rotor-ataleti", type=float, default=float("nan"), help="motor milinde rotor ataleti [g·cm²]")
+    ap = argparse.ArgumentParser(description="Kullanılan motoru 3. hafta gereksinimlerine göre boş ve dolu pilde sınar.")
     ap.add_argument("--parametreler", default=None, help="parametre dosyası (varsayılan: parametreler.toml)")
     a = ap.parse_args()
-    tasarim = Tasarim.yukle(a.parametreler)
-    if a.satin_alinan or a.yan_yana:
-        from . import satin_alinan
-
-        satin_alinan.yazdir(tasarim, a.satin_alinan, a.yan_yana)
-        return
-    if a.dosyadaki_aday:
-        aday = aday_tasarimdan(tasarim)
-    else:
-        if None in (a.gerilim, a.bosta_devir, a.durma_torku, a.durma_akimi):
-            ap.error("--dosyadaki-aday yoksa --gerilim, --bosta-devir, --durma-torku ve --durma-akimi gerekli")
-        tau = a.durma_torku * (KGFCM if a.tork_birimi == "kgcm" else 1.0)
-        aday = MotorAdayi(a.ad, a.gerilim, a.bosta_devir, tau, a.durma_akimi, a.bosta_akim, a.reduksiyon, a.ppr, a.rotor_ataleti * 1e-7)
-    gerek = gereksinimleri_hesapla(tasarim)
-    gerilimler = tasarim.batarya_gerilimleri()
-    print(f"\nMotor adayı: {aday.ad}  (batarya {_s(gerilimler['min'], 1)}–{_s(gerilimler['max'], 1)} V, tüm torklar teker milinde)\n")
-    print("| Ölçüt | Gereksinim | Aday | Sonuç |\n|---|---|---|---|")
-    for s in degerlendir(aday, gerek, gerilimler):
-        sonuc = "-" if s["sonuc"] is None else ("GEÇTİ" if s["sonuc"] else "KALDI")
-        print(f"| {s['olcut']} | {s['gerek']} | {s['aday']} | {sonuc} |")
-    print(f"\nA noktasında sağlanan emniyet katsayısı: {_s(gereken_sf(aday, gerek, gerilimler['min']), 2)} "
-          f"(hedef {_s(gerek['SF'], 1)})")
-    if a.oran_taramasi:
-        print(f"\nOran taraması (batarya min. gerilimi {_s(gerilimler['min'], 1)} V; tork teker milinde, motor başına):\n")
-        print("| Oran | n0 [dev/dk] | τs [N·m] | τ @ A [N·m] | A (SF) | A₀ | B | Enkoder sayımı |\n|---|---:|---:|---:|---|---|---|---:|")
-        for x in oran_taramasi(seri_adaylari(tasarim), gerek, gerilimler["min"]):
-            e = lambda k: "GEÇTİ" if x[k][1] else "KALDI"
-            print(f"| {x['aday'].ad} | {x['n0']:.0f} | {_s(x['ts'])} | {_s(x['nokta_A'][0])} | {e('nokta_A')} | {e('nokta_A0')} | {e('nokta_B')} | {x['cpr']:.0f} |")
-    print("\nNot: gereksinimler tahmini/ön liste/referans parametrelere dayanır (parametreler.toml).")
+    satin_alinan.yazdir(Tasarim.yukle(a.parametreler))
 
 
 if __name__ == "__main__":

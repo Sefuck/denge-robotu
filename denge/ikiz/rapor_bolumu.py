@@ -1,6 +1,6 @@
-"""Belge §12 (Simülasyon) için hesaplar, tablolar, şekiller ve yer tutucular.
+"""Belge §11 (Simülasyon) için hesaplar, tablolar, şekiller ve yer tutucular.
 
-`simulasyon_bolumu(tasarim, sekil_dizini, csv_yolu)` senaryo matrisini, motor karşılaştırmasını ve pay taramasını
+`simulasyon_bolumu(tasarim, sekil_dizini, csv_yolu)` senaryo matrisini ve pay taramasını
 koşturur (paralel), şekilleri çizer, sonuçları CSV'ye yazar ve şablondaki @@ik_…@@ yer tutucularını döndürür.
 """
 
@@ -74,12 +74,10 @@ def simulasyon_bolumu(t, sekil_dizini: Path, csv_yolu: Path, paralel: bool = Tru
     sa, z = ay.senaryo, ay.zaman
 
     # -- Koşular -------------------------------------------------------------------
-    isler = list(dict.fromkeys(toplu.ana_isler() + toplu.motor_isleri()))
+    isler = toplu.ana_isler()
     sonuclar = toplu.calistir_hepsi(t, isler, paralel)
     ana = [d for d in sonuclar if d["kurulum"]["motor"] == SATIN_ALINAN]
     pay = toplu.pay_taramasi(t, paralel=paralel)
-    J_aralik = t.kayit("ikiz.rotor_ataleti_motor")["aralik"]
-    pay_J = {J: toplu.pay_taramasi(t, piller=("bos",), paralel=paralel, J_rotor=J) for J in J_aralik}
     toplu.csv_yaz(csv_yolu, toplu.alt_satirlari(sonuclar))
     D["ik_sure"] = s(time.time() - t0, 0)
     D["ik_n_kosu"] = str(len(sonuclar))
@@ -219,7 +217,7 @@ def simulasyon_bolumu(t, sekil_dizini: Path, csv_yolu: Path, paralel: bool = Tru
                 k = d["kurulum"]
                 kalanlar.append(f"- **{x['ad']}**, {KTR[k['kontrolcu']]} + {KST[k['kestirici']]}, kutu {'takılı' if k['kutulu'] else 'yok'}, "
                                 f"{PIL[k['pil']]} pil: {x['neden']}")
-    D["ik_kalanlar"] = "\n".join(kalanlar).replace(".", ",") if kalanlar else "- Satın alınan motorla ana matriste kalan alt test yok."
+    D["ik_kalanlar"] = "\n".join(kalanlar).replace(".", ",") if kalanlar else "- Ana matriste kalan alt test yok."
     D["ik_kalan_sayisi"] = str(len(kalanlar))
     gruplar: dict[str, list] = {}
     for d in ana:
@@ -248,80 +246,8 @@ def simulasyon_bolumu(t, sekil_dizini: Path, csv_yolu: Path, paralel: bool = Tru
                            [(e, kest_kay[e]) for e in ("Kalman", "Tamamlayıcı", "Kalman, telafisiz")],
                            "Eğim kestirim hatası, Ö1-2/3 (LQI, kutulu, boş pil)")
 
-    # -- Motor karşılaştırması --------------------------------------------------------------
-    msatir = []
-    for m in toplu.MOTORLAR:
-        for pil in ("dolu", "bos"):
-            hucre = [MOTOR_ADLARI[m] if pil == "dolu" else "", PIL[pil]]
-            for ktr in ("lqr", "pid"):
-                r = [v for ku in (True, False) for v in toplu.alt_test_sonuclari(sonuclar, motor=m, kontrolcu=ktr, kestirici="kalman", kutulu=ku, pil=pil).values()]
-                hucre.append(f"{sum(r)}/{len(r)}")
-            ds = [d for d in sonuclar if d["kurulum"]["motor"] == m and d["kurulum"]["pil"] == pil and d["kurulum"]["kestirici"] == "kalman"]
-            hucre += [s(max(d["olcutler"]["doyum_suresi"] for d in ds), 2), s(max(d["olcutler"]["tepe_akim"] for d in ds), 2),
-                      s(min(pay["aci"][(m, pil, 1)], pay["aci"][(m, pil, -1)]), 1)]
-            if pil == "bos":
-                hucre.append(" / ".join(s(min(pay_J[J]["aci"][(m, "bos", 1)], pay_J[J]["aci"][(m, "bos", -1)]), 1) for J in J_aralik))
-            else:
-                hucre.append("")
-            msatir.append(hucre)
-    D["tablo_ik_motorlar"] = tablo(
-        ["Motor", "Pil", "LQR (motora göre) geçen", "PID (dosya) geçen", "En uzun doyum [s]", "Tepe akım [A]", "Toparlanabilen en büyük eğim [°]",
-         f"Aynısı, J_rotor = {J_aralik[0]:.1e} / {J_aralik[1]:.1e} kg·m²".replace(".", ",")],
-        msatir, ["l", "l", "r", "r", "r", "r", "r", "r"])
-    for m in toplu.MOTORLAR:
-        for pil in ("dolu", "bos"):
-            D[f"ik_pay_{m}_{pil}"] = s(min(pay["aci"][(m, pil, 1)], pay["aci"][(m, pil, -1)]), 1)
-        for J, ad in zip(J_aralik, ("alt", "ust")):
-            D[f"ik_pay_{m}_{ad}"] = s(min(pay_J[J]["aci"][(m, "bos", 1)], pay_J[J]["aci"][(m, "bos", -1)]), 1)
-        for ktr in ("lqr", "pid"):
-            r = [v for pil in ("dolu", "bos") for ku in (True, False)
-                 for v in toplu.alt_test_sonuclari(sonuclar, motor=m, kontrolcu=ktr, kestirici="kalman", kutulu=ku, pil=pil).values()]
-            D[f"ik_gecen_{m}_{ktr}"] = f"{sum(r)}/{len(r)}"
-        neden = pay["neden"][(m, "bos", 1)]
-        D[f"ik_neden_{m}"] = ("devir sınırı" if "devir sınırı" in neden else "tork sınırı" if "tork sınırı" in neden
-                              else "teker kayması" if "kayma" in neden else "kontrolcü/kestirim")
-    def kategori(neden: str) -> str:
-        if "yere değdi" in neden:
-            return "düşme"
-        return ", ".join(sorted({"durma" if "durur" in parca else "toparlanma süresi" if "toparlanır" in parca else
-                                 "mesafe ya da açı" if "≈" in parca else "tepki süresi" if "Tepki" in parca else "diğer"
-                                 for parca in neden.split(";")}))
-    sayac: dict[str, int] = {}
-    for d in sonuclar:
-        if d["kurulum"]["motor"] != SATIN_ALINAN:
-            for x in d["alt"]:
-                if x["neden"]:
-                    for kat in kategori(x["neden"]).split(", "):
-                        sayac[kat] = sayac.get(kat, 0) + 1
-    D["ik_aday_kalma"] = ", ".join(f"{k} ({n})" for k, n in sorted(sayac.items(), key=lambda a: -a[1])) if sayac else "yok"
-    pb = {m: min(pay["aci"][(m, "bos", 1)], pay["aci"][(m, "bos", -1)]) for m in toplu.MOTORLAR}
-    sira = sorted(toplu.MOTORLAR, key=lambda m: -pb[m])
-    D["ik_pay_sirasi"] = " > ".join(f"{m}" for m in sira)
-    D["ik_pay_cumle"] = (f"Boş pilde payı en yüksek olan {sira[0]} RPM, en düşük olan {sira[-1]} RPM'dir (1000 RPM {s(pb['1000'], 1)}°, "
-                         f"530 RPM {s(pb['530'], 1)}°, 333 RPM {s(pb['333'], 1)}°).")
-    duz = {J: {m: min(pay_J[J]["aci"][(m, "bos", 1)], pay_J[J]["aci"][(m, "bos", -1)]) for m in toplu.MOTORLAR} for J in J_aralik}
-    hep_en_dusuk = [m for m in toplu.MOTORLAR if all(min(x, key=x.get) == m for x in (pb, *duz.values()))]
-    hep_en_yuksek = [m for m in toplu.MOTORLAR if all(max(x, key=x.get) == m for x in (pb, *duz.values()))]
-    D["ik_duyarlilik_cumle"] = (
-        f"$J_\\text{{rotor}}$ aralığın alt ucuna (×{s(J_aralik[0] / ay.J_rotor, 2)}) inince paylar 1000 / 530 / 333 RPM için "
-        + " / ".join(f"{s(duz[J_aralik[0]][m], 1)}°" for m in toplu.MOTORLAR) + f", üst ucuna (×{s(J_aralik[1] / ay.J_rotor, 1)}) çıkınca "
-        + " / ".join(f"{s(duz[J_aralik[1]][m], 1)}°" for m in toplu.MOTORLAR) + " olur. "
-        + (f"{hep_en_dusuk[0]} RPM üç durumda da en düşük paydadır" if hep_en_dusuk else "En düşük paylı motor ataletle değişir")
-        + (f", {hep_en_yuksek[0]} RPM üçünde de en yüksek." if hep_en_yuksek else "; en yüksek paylı motor ise ataletle değişir.")).replace("\\\\", "\\")
-    gecen_m = {m: {ktr: [vv for pil in ("dolu", "bos") for ku in (True, False)
-                         for vv in toplu.alt_test_sonuclari(sonuclar, motor=m, kontrolcu=ktr, kestirici="kalman", kutulu=ku, pil=pil).values()]
-                   for ktr in ("lqr", "pid")} for m in toplu.MOTORLAR}
-    D["ik_durus_cumle"] = "; ".join(f"{m} RPM: LQI {sum(g['lqr'])}/{len(g['lqr'])}, PID {sum(g['pid'])}/{len(g['pid'])}" for m, g in gecen_m.items()) + "."
-    en_iyi = lambda m: max(sum(gecen_m[m]["lqr"]), sum(gecen_m[m]["pid"]))
-    destekler = pb["333"] > pb["1000"] and en_iyi("333") >= en_iyi("1000")
-    D["ik_karar_cumle"] = (
-        "Simülasyon 1000 RPM motoru 333 RPM ile değiştirmeyi destekliyor: 333 RPM hem daha fazla pay sağlıyor hem de testleri en az aynı ölçüde geçiyor."
-        if destekler else
-        f"Simülasyon 1000 RPM motoru 333 RPM ile değiştirmeyi desteklemiyor: 333 RPM bu modelde daha fazla pay sağlamıyor "
-        f"(boş pilde {s(pb['333'], 1)}°, 1000 RPM'de {s(pb['1000'], 1)}°) ve testleri daha az geçiyor (en iyi kontrolcüyle 333 RPM {en_iyi('333')}/32, "
-        f"1000 RPM {en_iyi('1000')}/32). "
-        "Bu nedenle **değişim önerisini askıya alıyoruz**; satın alınan motorla devam edilip §11.5'teki ölçüm yapılmalı.")
-    D["ik_karar_kisa"] = "değişimi destekliyor" if destekler else "değişim önerisi askıda"
+    for pil in ("dolu", "bos"):
+        D[f"ik_pay_{SATIN_ALINAN}_{pil}"] = s(min(pay["aci"][(SATIN_ALINAN, pil, 1)], pay["aci"][(SATIN_ALINAN, pil, -1)]), 1)
 
     # -- Şekiller --------------------------------------------------------------------------
     def kos(kod, **kw):
@@ -337,9 +263,6 @@ def simulasyon_bolumu(t, sekil_dizini: Path, csv_yolu: Path, paralel: bool = Tru
                         [("Ö1-2/3: 1 m ileri, 3 s dur, 1 m geri, 3 s dur (boş pil)", lp("O1-23"), {}),
                          ("Aynısı, dolu pil", lp("O1-23", pil="dolu"), {})], genislik=4.6)
     cizim.o2_grafigi(sekil_dizini / "sekil_16_ikiz_o2.png", lp("O2"))
-    mk = [(MOTOR_ADLARI[m], kos("O1-4+", motor=m)) for m in toplu.MOTORLAR]
-    cizim.motor_grafigi(sekil_dizini / "sekil_17_ikiz_motorlar.png", mk, pay["aci"],
-                        {"bos": f"Boş pil, {s(ay.pil['bos'], 1)} V", "dolu": f"Dolu pil, {s(ay.pil['dolu'], 1)} V"})
     if gif:
         n = cizim.animasyon(sekil_dizini / "ikiz_o1_4.gif", kos("O1-4+"), t, fps=20, t_son=4.0,
                             baslik="Ö1-4: +10°'den toparlanma (LQI + Kalman, 1000 RPM, boş pil, kutulu)", hiz=0.5)

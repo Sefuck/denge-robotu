@@ -5,7 +5,7 @@ Senaryolar (şartname TR v14 §8):
     O1-23  ≈1 m ileri + 3 s dur (Ö1-2), ≈1 m geri + 3 s dur (Ö1-3)
     O1-4+  +10°'den 10 s içinde toparlanma;  O1-4-  −10°'den (Ö1-4 ikisi birlikte sağlanınca geçer)
     O2     ≈0,5 m ileri, ≈0,5 m geri, ≈90° sola, ≈90° sağa; her komuttan sonra dur; 2 s içinde tepki
-Kurulum: motor (1000 / 530 / 333 RPM), kutu takılı ya da değil, pil dolu (12,6 V) ya da boş (9,9 V),
+Kurulum: motor (1000 RPM), kutu takılı ya da değil, pil dolu (12,6 V) ya da boş (9,9 V),
 kontrolcü (lqr / pid), kestirici (kalman / tamamlayici).
 
 Zamanlama: kontrol döngüsü T = 1/200 s. Her periyodun başında sensörler okunur, kestirim ve kontrol hesaplanır,
@@ -26,7 +26,7 @@ from ..kutle_merkezi import ozgul_kuvvet
 from .ayarlar import DERECE, Govde, IkizAyarlari, govde, ikiz_ayarlari, motorlar
 from .fizik import Robot
 from .kestirim import DurumKestirici, KalmanSuzgeci, TamamlayiciSuzgec
-from .kontrol import CikisKati, Referans, kontrolcu_olustur, motora_gore_tasarla
+from .kontrol import CikisKati, Referans, kontrolcu_olustur
 from .sensorler import IMU, PilOlcumu, enkoder_sayimi
 
 KANALLAR = ("t", "x", "v", "theta", "theta_d", "psi", "psi_d", "X", "Y", "x_k", "v_k", "theta_k", "psi_k",
@@ -135,8 +135,6 @@ def calistir(t, kod: str, k: Kurulum, ay: IkizAyarlari | None = None, mot=None, 
     sen = senaryolar(ay)[kod]
     gv: Govde = govde(t, k.kutulu, mot)
     p, Ts, dt = gv.p, ay.zaman.Ts, ay.fizik.dt
-    if k.motor != SATIN_ALINAN:  # aday motor: LQR aynı Q/R ile o motorun (kutulu) modelinden tasarlanır
-        ay = ay.degistir(kontrol=motora_gore_tasarla(ay.kontrol, govde(t, True, mot).p, Ts))
     rng = np.random.default_rng(tohum(ay, kod, k))
     th0 = theta0 if theta0 is not None else (sen.theta0 + (gv.theta_trim if sen.theta0_bagil else 0.0))
     robot = Robot(p, mot, ay.fizik, theta0=th0 - gv.theta_trim, theta_trim=gv.theta_trim)

@@ -18,19 +18,13 @@ from ..parametreler import Tasarim
 from .ayarlar import DERECE, ikiz_ayarlari, motorlar
 from .senaryolar import SATIN_ALINAN, SENARYO_KODLARI, Kurulum, calistir, degerlendir
 
-MOTORLAR = ("1000", "530", "333")
+MOTORLAR = ("1000",)
 
 
 def ana_isler() -> list[tuple[str, Kurulum]]:
     return [(kod, Kurulum(SATIN_ALINAN, kutulu, pil, ktr, kst))
             for ktr, kst, kutulu, pil, kod in itertools.product(("lqr", "pid"), ("kalman", "tamamlayici"), (True, False),
                                                                ("dolu", "bos"), SENARYO_KODLARI)]
-
-
-def motor_isleri() -> list[tuple[str, Kurulum]]:
-    """3 motor × kutu × pil × 5 senaryo × kontrolcü (LQR motora göre yeniden tasarlanır, PID dosyadaki kazançlarla), Kalman."""
-    return [(kod, Kurulum(m, kutulu, pil, ktr, "kalman"))
-            for m, ktr, kutulu, pil, kod in itertools.product(MOTORLAR, ("lqr", "pid"), (True, False), ("dolu", "bos"), SENARYO_KODLARI)]
 
 
 # ---------------------------------------------------------------------------

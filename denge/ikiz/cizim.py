@@ -100,50 +100,6 @@ def o2_grafigi(yol, kayitlar):
     _kaydet(fig, yol)
 
 
-def motor_grafigi(yol, kayitlar, pay: dict, piller: dict):
-    """Solda Ö1-4 +10° (boş pil) θ / PWM / akım, sağda en büyük toparlanabilen açı (çubuk)."""
-    stil()
-    fig = plt.figure(figsize=(10.4, 6.6))
-    gs = fig.add_gridspec(3, 2, width_ratios=(1.5, 1.0))
-    a = [fig.add_subplot(gs[i, 0]) for i in range(3)]
-    for ax in a[1:]:
-        ax.sharex(a[0])
-    for i, (etiket, kay) in enumerate(kayitlar):
-        _seri(a[0], kay, "theta", i, etiket, 180 / math.pi)
-        _dusme_isareti(a[0], kay, "theta", i, 180 / math.pi)
-        _seri(a[1], kay, "d_R", i, etiket, 100, lw=0.8)
-        _seri(a[2], kay, "I_R", i, etiket, lw=0.8)
-    a[0].set_title("Ö1-4, +10°'den toparlanma, boş pil, kutulu")
-    for ax, ad in zip(a, ("Gövde eğimi θ [°]", "Sağ motor PWM [%]", "Sağ motor akımı [A]")):
-        ax.set_ylabel(ad)
-    a[1].axhline(100, color=SOLUK, lw=0.8)
-    a[0].legend(fontsize=7.5)
-    a[0].set_xlim(0, 3)
-    a[2].set_xlabel("t [s]")
-    b = fig.add_subplot(gs[:, 1])
-    motorlar = list(dict.fromkeys(m for m, _, _ in pay))
-    y = np.arange(len(motorlar))
-    h = 0.36
-    for j, (pil, etiket) in enumerate(piller.items()):
-        degerler = [min(pay[(m, pil, 1)], pay[(m, pil, -1)]) for m in motorlar]
-        cub = b.barh(y + (j - 0.5) * h, degerler, height=h - 0.04, color=RENKLER[j], label=etiket, edgecolor="white", linewidth=1.5)
-        for c, dg in zip(cub, degerler):
-            b.text(dg + 0.4, c.get_y() + c.get_height() / 2, f"{sayi(dg, 1)}°", va="center", fontsize=8, color=MUREKKEP)
-    b.axvline(10, color=SOLUK, lw=0.9)
-    b.text(10.4, -0.62, "şartname: ±10°", fontsize=7.5, color=IKINCIL, va="bottom")
-    b.set_yticks(y, [f"{m} RPM" for m in motorlar])
-    b.set_ylim(len(motorlar) - 0.4, -0.75)
-    b.set_xlim(0, 1.3 * max(pay.values()))
-    b.set_xlabel("Toparlanabilen en büyük eğim [°] (iki yönün küçüğü)")
-    b.set_title("Pay: Ö1-4 kaç dereceye kadar geçer?")
-    b.legend(loc="lower right", fontsize=7.5)
-    b.grid(axis="y", visible=False)
-    _eksenler(*a)
-    b.xaxis.set_major_formatter(a[0].xaxis.get_major_formatter())
-    fig.tight_layout()
-    _kaydet(fig, yol)
-
-
 def kestirim_grafigi(yol, kayitlar, baslik: str):
     """Eğim kestirim hatası θ̂ − θ ve hız profili."""
     stil()

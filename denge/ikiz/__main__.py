@@ -1,10 +1,10 @@
 """Dijital ikiz komut satırı.
 
-    python -m denge.ikiz                         # ana matris (80 koşu) + motor karşılaştırması: özet tablo ve CSV
-    python -m denge.ikiz --senaryo O1-4+ --motor 333 --pil dolu --kontrolcu pid --grafik cikti.png
+    python -m denge.ikiz                         # ana matris (80 koşu): özet tablo ve CSV
+    python -m denge.ikiz --senaryo O1-4+ --pil dolu --kontrolcu pid --grafik cikti.png
     python -m denge.ikiz --senaryo O2 --gif o2.gif
     python -m denge.ikiz --lqr-tasarla           # Q, R'den LQI ve dönüş kazançlarını hesaplar (parametre dosyasına yazılır)
-    python -m denge.ikiz --pay                   # Ö1-4'te toparlanabilen en büyük eğim, her motor ve pil için
+    python -m denge.ikiz --pay                   # Ö1-4'te toparlanabilen en büyük eğim, her pil için
 """
 
 from __future__ import annotations
@@ -68,10 +68,10 @@ def tek(t: Tasarim, a) -> None:
 
 def matris(t: Tasarim, csv_yolu: Path, tum_grafikler: bool) -> None:
     t0 = time.time()
-    isler = list(dict.fromkeys(toplu.ana_isler() + toplu.motor_isleri()))
+    isler = toplu.ana_isler()
     sonuclar = toplu.calistir_hepsi(t, isler)
     print(f"{len(sonuclar)} koşu, {time.time() - t0:.0f} s\n")
-    print("Satın alınan motor (1000 RPM), alt testler:")
+    print("1000 RPM motor, alt testler:")
     print("| Kontrolcü + kestirici | Kutu | Pil | " + " | ".join(toplu.ALT_TEST_SIRASI) + " |")
     for ktr in ("lqr", "pid"):
         for kst in ("kalman", "tamamlayici"):
@@ -80,12 +80,6 @@ def matris(t: Tasarim, csv_yolu: Path, tum_grafikler: bool) -> None:
                     r = toplu.alt_test_sonuclari(sonuclar, motor=SATIN_ALINAN, kontrolcu=ktr, kestirici=kst, kutulu=kutulu, pil=pil)
                     print(f"| {ktr.upper()} + {kst} | {'takılı' if kutulu else 'yok'} | {pil} | "
                           + " | ".join("✓" if r[x] else "✗" for x in toplu.ALT_TEST_SIRASI) + " |")
-    print("\nMotor karşılaştırması (Kalman; LQR her motora göre aynı Q/R ile tasarlandı):")
-    for m in toplu.MOTORLAR:
-        for ktr in ("lqr", "pid"):
-            r = [v for ku in (True, False) for pil in ("dolu", "bos")
-                 for v in toplu.alt_test_sonuclari(sonuclar, motor=m, kontrolcu=ktr, kestirici="kalman", kutulu=ku, pil=pil).values()]
-            print(f"  {MOTOR_ADLARI[m]:32s} {ktr.upper()}: {sum(r)}/{len(r)}")
     print("\nKalan alt testler ve nedenleri:")
     for d in sonuclar:
         for x in d["alt"]:
