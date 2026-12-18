@@ -129,7 +129,7 @@ canvas{width:100%;height:220px;background:var(--bg);border-radius:6px}
 <script>
 const GRUP={
  gPid:[['kp','Kp',0,40,0.1],['ki','Ki',0,100,0.5],['kd','Kd',0,3,0.01],['integralSinir','I sınırı %',0,50,1]],
- gDis:[['kv','Kv',-50,50,0.5],['kx','Kx',-50,50,0.5],['kt','Yön Kt',0,100,1],['ktd','Yön Ktd',0,50,0.5],['profilHiz','Gidiş hızı tur/s',0.1,3,0.1],['profilIvme','Gidiş ivmesi',0.1,5,0.1],['donHiz','Dönüş hızı tur/s',0.1,3,0.1],['donIvme','Dönüş ivmesi',0.1,5,0.1],['tekerArasi','Teker arası m',0.1,0.4,0.005],['hizPencereMs','Hız penceresi ms',5,60,5],['hizTau','Hız süzgeci s',0.001,0.3,0.001],['hizKaynak','Hız: 0 ort 1 sol 2 sağ',0,2,1],['sagTekKanal','Sağ enk. tek kanal',0,1,1]],
+ gDis:[['kv','Kv',-50,50,0.5],['kx','Kx',-50,50,0.5],['kt','Yön Kt',0,100,1],['ktd','Yön Ktd',0,50,0.5],['profilHiz','Gidiş hızı tur/s',0.1,3,0.1],['profilIvme','Gidiş ivmesi',0.1,5,0.1],['donHiz','Dönüş hızı tur/s',0.1,3,0.1],['donIvme','Dönüş ivmesi',0.1,5,0.1],['tekerArasi','Teker arası m',0.1,0.4,0.005],['kTrim','Oto dik açı (0 kapalı)',0,5,0.1],['trimSinir','Oto dik açı sınırı °',0,10,0.5],['hizPencereMs','Hız penceresi ms',5,60,5],['hizTau','Hız süzgeci s',0.001,0.3,0.001],['hizKaynak','Hız: 0 ort 1 sol 2 sağ',0,2,1],['sagTekKanal','Sağ enk. tek kanal',0,1,1]],
  gSuz:[['dSuzgecHz','D süzgeci Hz',0,100,1],['cikisSuzgecHz','Çıkış süzgeci Hz',0,100,1],['egimSinir','Değişim sınırı %/5ms',1,100,1]],
  gKal:[['aciSifir','Dik açı °',-20,20,0.05],['oluSol','Ölü bölge sol %',0,25,0.5],['oluSag','Ölü bölge sağ %',0,25,0.5],['oluRampa','Ölü b. rampası %',0.1,10,0.1],['filtreTau','Filtre τ s',0.05,3,0.05],
        ['solKazanc','Sol kazanç',0.5,1.5,0.01],['sagKazanc','Sağ kazanç',0.5,1.5,0.01],
@@ -157,7 +157,7 @@ async function dongu(){
   $('vAci').textContent=d.aci.toFixed(2)+'°';$('vJiro').textContent=d.jiro.toFixed(1);$('vU').textContent=d.u.toFixed(1)+' ('+d.uSol.toFixed(0)+'/'+d.uSag.toFixed(0)+')';
   $('vHiz').textContent=d.hiz.toFixed(2);$('vKonum').textContent=d.konum.toFixed(2);$('vIvme').textContent=d.aciIvme.toFixed(2)+'°';
   $('baglanti').textContent='WiFi '+d.rssi+' dBm';$('robotMesaj').textContent=d.mesaj?('Robot: '+d.mesaj):'';
-  $('sistem').textContent=`döngü ${d.donguUs} µs (en çok ${d.donguMaxUs}) · jiro sıfırı ${d.jiroBias} °/s · integral ${d.integral} · pil ${d.pil} V · IMU ${d.imu?'var':'YOK'}`;
+  $('sistem').textContent=`döngü ${d.donguUs} µs (en çok ${d.donguMaxUs}) · jiro sıfırı ${d.jiroBias} °/s · integral ${d.integral} · dik açı ${d.aciSifir}° · pil ${d.pil} V · IMU ${d.imu?'var':'YOK'}`;
   for(const k of d.kayit){veri.push(k);if(kayit)kayit.push(k)}
   if(veri.length>500)veri.splice(0,veri.length-500);
   if(kayit)$('kayitBilgi').textContent=kayit.length+' satır';

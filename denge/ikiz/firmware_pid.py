@@ -128,6 +128,13 @@ class Firmware:
         self.konumRef, self.hizRef = profil(self.hedefKonum, self.konumRef, self.hizRef, g["profilHiz"], g["profilIvme"], DT)
         self.farkRef, self.farkHizRef = profil(self.hedefFark, self.farkRef, self.farkHizRef, g["donHiz"], g["donIvme"], DT)
 
+        # Otomatik dik açı düzeltmesi: kalıcı konum hatası = dik açı hatası (konum hatasının integrali)
+        kTrim = g.get("kTrim", 0.0)
+        if kTrim > 0:
+            if not hasattr(self, "aciSifir0"):
+                self.aciSifir0 = self.aciSifir
+            self.aciSifir -= kTrim * (self.konum - self.konumRef) * DT
+            self.aciSifir = max(self.aciSifir0 - 3, min(self.aciSifir0 + 3, self.aciSifir))
         hata = self.aci - self.aciSifir
         if abs(hata) > g["kesmeAci"]:
             return None

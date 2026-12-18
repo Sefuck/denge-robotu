@@ -46,7 +46,7 @@ struct Param { const char *ad; float *p; float min, max, vars; };
 float kp, ki, kd, kv, kx, kt, aciSifir, oluSol, oluSag, oluRampa, maxDoluluk, kesmeAci, beklemeAci, filtreTau,
       jiroIsaret, aciIsaret, motorIsaret, solKazanc, sagKazanc, integralSinir, kalpAtisi, hizTau,
       hizPencereMs, dSuzgecHz, cikisSuzgecHz, egimSinir, hizKaynak, sagTekKanal, ktd, profilHiz, profilIvme,
-      donHiz, donIvme, tekerArasi, sagEnkYon;
+      donHiz, donIvme, tekerArasi, sagEnkYon, kTrim, trimSinir;
 Param PARAM[] = {
   {"kp", &kp, 0, 60, 10.0f},            // %/derece
   {"ki", &ki, 0, 200, 0.0f},            // %/(derece*s)
@@ -82,7 +82,9 @@ Param PARAM[] = {
   {"donHiz", &donHiz, 0.1f, 5, 1.0f},            // tur/s, dönüşte sol-sağ fark hızı
   {"donIvme", &donIvme, 0.1f, 10, 2.0f},         // tur/s²
   {"tekerArasi", &tekerArasi, 0.1f, 0.4f, 0.20f}, // m, iki teker temas noktası arası (dönüş açısı için)
-  {"sagEnkYon", &sagEnkYon, -1, 1, -1.0f},       // sağ enkoder iki kanalda sayım yönü (A/B kablo sırası)
+  {"sagEnkYon", &sagEnkYon, -1, 1, -1.0f},
+  {"kTrim", &kTrim, 0, 5, 1.0f},                 // derece/(tur*s): dengedeyken konum hatasıyla aciSifir'i düzeltir (0 = kapalı)
+  {"trimSinir", &trimSinir, 0, 10, 3.0f},        // derece: düzeltme başlangıç değerinden en çok bu kadar uzaklaşır       // sağ enkoder iki kanalda sayım yönü (A/B kablo sırası)
 };
 const int NPARAM = sizeof(PARAM) / sizeof(PARAM[0]);
 Preferences nvs;
@@ -371,6 +373,14 @@ void kontrolGorevi(void *) {
       profil(hedefFark, farkRef, farkHizRef, donHiz, donIvme);
     }
 
+    // Otomatik dik açı düzeltmesi: kalıcı konum hatası, dik açının yanlışlığından gelir (konum hatasının integrali).
+    // Kalıcı kayda yalnız "k" / sayfadaki kaydet ile geçer.
+    static float aciSifir0 = 0;
+    static bool trimAktif = false;
+    if (durum == DENGE && kTrim > 0) {
+      if (!trimAktif) { aciSifir0 = aciSifir; trimAktif = true; }
+      aciSifir = constrain(aciSifir - kTrim * (konum - konumRef) * DT, aciSifir0 - trimSinir, aciSifir0 + trimSinir);
+    } else trimAktif = false;
     float hata = aci - aciSifir;
     Durum d = durum;
 
@@ -469,6 +479,7 @@ void webDurum() {
   s += ",\"hiz\":"; s += String(hiz, 3);
   s += ",\"konum\":"; s += String(konum, 3);
   s += ",\"integral\":"; s += String(integral, 2);
+  s += ",\"aciSifir\":"; s += String(aciSifir, 2);
   s += ",\"jiroBias\":"; s += String(jiroBias, 3);
   s += ",\"pil\":"; s += String(pil, 2);
   s += ",\"donguUs\":"; s += donguUs;
