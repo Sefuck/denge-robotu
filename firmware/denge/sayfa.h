@@ -125,7 +125,7 @@ canvas{width:100%;height:220px;background:var(--bg);border-radius:6px}
 <script>
 const GRUP={
  gPid:[['kp','Kp',0,40,0.1],['ki','Ki',0,100,0.5],['kd','Kd',0,3,0.01],['integralSinir','I sınırı %',0,50,1]],
- gDis:[['kv','Kv',-20,20,0.1],['kx','Kx',-20,20,0.1],['kt','Düz gitme',0,30,0.5],['hizPencereMs','Hız penceresi ms',5,60,5],['hizTau','Hız süzgeci s',0.001,0.3,0.001]],
+ gDis:[['kv','Kv',-20,20,0.1],['kx','Kx',-20,20,0.1],['kt','Düz gitme',0,30,0.5],['hizPencereMs','Hız penceresi ms',5,60,5],['hizTau','Hız süzgeci s',0.001,0.3,0.001],['hizKaynak','Hız: 0 ort 1 sol 2 sağ',0,2,1]],
  gSuz:[['dSuzgecHz','D süzgeci Hz',0,100,1],['cikisSuzgecHz','Çıkış süzgeci Hz',0,100,1],['egimSinir','Değişim sınırı %/5ms',1,100,1]],
  gKal:[['aciSifir','Dik açı °',-20,20,0.05],['oluSol','Ölü bölge sol %',0,25,0.5],['oluSag','Ölü bölge sağ %',0,25,0.5],['oluRampa','Ölü b. rampası %',0.1,10,0.1],['filtreTau','Filtre τ s',0.05,3,0.05],
        ['solKazanc','Sol kazanç',0.5,1.5,0.01],['sagKazanc','Sağ kazanç',0.5,1.5,0.01],

@@ -44,7 +44,7 @@ const float DT = 0.005f;                 // 200 Hz
 struct Param { const char *ad; float *p; float min, max, vars; };
 float kp, ki, kd, kv, kx, kt, aciSifir, oluSol, oluSag, oluRampa, maxDoluluk, kesmeAci, beklemeAci, filtreTau,
       jiroIsaret, aciIsaret, motorIsaret, solKazanc, sagKazanc, integralSinir, kalpAtisi, hizTau,
-      hizPencereMs, dSuzgecHz, cikisSuzgecHz, egimSinir;
+      hizPencereMs, dSuzgecHz, cikisSuzgecHz, egimSinir, hizKaynak;
 Param PARAM[] = {
   {"kp", &kp, 0, 60, 10.0f},            // %/derece
   {"ki", &ki, 0, 200, 0.0f},            // %/(derece*s)
@@ -72,6 +72,7 @@ Param PARAM[] = {
   {"dSuzgecHz", &dSuzgecHz, 0, 100, 30.0f},       // Hz, D terimindeki jiro süzgeci (0 = kapalı)
   {"cikisSuzgecHz", &cikisSuzgecHz, 0, 100, 0.0f}, // Hz, motor komutu süzgeci (0 = kapalı)
   {"egimSinir", &egimSinir, 1, 100, 10.0f},       // %, 5 ms'de en çok doluluk değişimi
+  {"hizKaynak", &hizKaynak, 0, 2, 1.0f},          // 0: iki teker ortalaması, 1: yalnız sol, 2: yalnız sağ (18 Ara: sağ A kanalı ölü)
 };
 const int NPARAM = sizeof(PARAM) / sizeof(PARAM[0]);
 Preferences nvs;
@@ -101,12 +102,16 @@ bool paramAyarla(const String &ad, float v) {
 volatile long sayacSol = 0, sayacSag = 0;
 volatile uint8_t durumSol = 0, durumSag = 0;
 const int8_t QTAB[16] = {0, 1, -1, 0, -1, 0, 0, 1, 1, 0, 0, -1, 0, -1, 1, 0};
+// Tanı: kanal başına kenar sayısı ve geçersiz geçiş (iki kanal birden değişti) sayısı
+volatile uint32_t kenar[2][2] = {{0, 0}, {0, 0}}, gecersiz[2] = {0, 0};
 void IRAM_ATTR isrSol() {
   uint8_t y = (digitalRead(SOL_A) << 1) | digitalRead(SOL_B);
+  uint8_t f = y ^ durumSol; if (f & 2) kenar[0][0]++; if (f & 1) kenar[0][1]++; if (f == 3) gecersiz[0]++;
   sayacSol += QTAB[(durumSol << 2) | y]; durumSol = y;
 }
 void IRAM_ATTR isrSag() {
   uint8_t y = (digitalRead(SAG_A) << 1) | digitalRead(SAG_B);
+  uint8_t f = y ^ durumSag; if (f & 2) kenar[1][0]++; if (f & 1) kenar[1][1]++; if (f == 3) gecersiz[1]++;
   sayacSag += QTAB[(durumSag << 2) | y]; durumSag = y;
 }
 
@@ -302,12 +307,13 @@ void kontrolGorevi(void *) {
     // Teker hızı: son N örnekteki sayım / (N*DT). Tek 5 ms'de bir sayım ~0,5 tur/s sıçrama yapar.
     int n = constrain((int)lroundf(hizPencereMs / 5.0f), 1, HG - 1);
     int eski = (gi + 1 - n + HG) % HG;
-    float hAni = ((sl - gecSol[eski]) + (sr - gecSag[eski])) * 0.5f / SAYIM_TUR / (n * DT);
+    float dS = sl - gecSol[eski], dR = sr - gecSag[eski];
+    float hAni = (hizKaynak > 1.5f ? dR : hizKaynak > 0.5f ? dS : 0.5f * (dS + dR)) / SAYIM_TUR / (n * DT);
     gi = (gi + 1) % HG; gecSol[gi] = sl; gecSag[gi] = sr;
     float b = DT / (hizTau + DT);
     hizSuz += b * (hAni - hizSuz);
     hiz = hizSuz;
-    konum = (sl + sr) * 0.5f / SAYIM_TUR;
+    konum = (hizKaynak > 1.5f ? sr : hizKaynak > 0.5f ? sl : 0.5f * (sl + sr)) / SAYIM_TUR;
     float fark = (sl - sr) / SAYIM_TUR;
 
     float hata = aci - aciSifir;
@@ -494,6 +500,12 @@ void seriIsle() {
   else if (k == 'c') csvAkis = !csvAkis;
   else if (k == 'a') Serial.println(paramJson());
   else if (k == 'k') { kaydet(); Serial.println("# kaydedildi"); }
+  else if (k == 'e') {
+    Serial.printf("# enkoder sol A(32)=%d B(33)=%d kenar A=%lu B=%lu gecersiz=%lu | sag A(25)=%d B(26)=%d kenar A=%lu B=%lu gecersiz=%lu\n",
+      digitalRead(SOL_A), digitalRead(SOL_B), (unsigned long)kenar[0][0], (unsigned long)kenar[0][1], (unsigned long)gecersiz[0],
+      digitalRead(SAG_A), digitalRead(SAG_B), (unsigned long)kenar[1][0], (unsigned long)kenar[1][1], (unsigned long)gecersiz[1]);
+    if (c.length() > 1 && c.charAt(1) == '0') { kenar[0][0] = kenar[0][1] = kenar[1][0] = kenar[1][1] = gecersiz[0] = gecersiz[1] = 0; }
+  }
   else if (k == 'j') { if (durum == KAPALI) jiroKalIste = true; }
   else if (k == 'v') dikIste = true;
   else if (k == 'o') { if (durum == KAPALI) { oluOlcIste = true; Serial.println("# olu bolge olculuyor"); } }
