@@ -44,14 +44,16 @@ const float DT = 0.005f;                 // 200 Hz
 struct Param { const char *ad; float *p; float min, max, vars; };
 float kp, ki, kd, kv, kx, kt, aciSifir, oluSol, oluSag, oluRampa, maxDoluluk, kesmeAci, beklemeAci, filtreTau,
       jiroIsaret, aciIsaret, motorIsaret, solKazanc, sagKazanc, integralSinir, kalpAtisi, hizTau,
-      hizPencereMs, dSuzgecHz, cikisSuzgecHz, egimSinir, hizKaynak, sagTekKanal;
+      hizPencereMs, dSuzgecHz, cikisSuzgecHz, egimSinir, hizKaynak, sagTekKanal, ktd, profilHiz, profilIvme,
+      donHiz, donIvme, tekerArasi;
 Param PARAM[] = {
   {"kp", &kp, 0, 60, 10.0f},            // %/derece
   {"ki", &ki, 0, 200, 0.0f},            // %/(derece*s)
-  {"kd", &kd, 0, 5, 0.6f},              // %/(derece/s)
-  {"kv", &kv, -50, 50, 0.0f},           // %/(tur/s)   teker hızı (LQR ile aynı işaret: artı)
-  {"kx", &kx, -50, 50, 0.0f},           // %/tur       teker konumu
-  {"kt", &kt, 0, 50, 0.0f},             // %/tur       sol-sağ farkı (düz gitme)
+  {"kd", &kd, 0, 5, 0.9f},              // %/(derece/s)
+  {"kv", &kv, -50, 50, 40.0f},           // %/(tur/s)   teker hızı (LQR ile aynı işaret: artı)
+  {"kx", &kx, -50, 50, 25.0f},           // %/tur       teker konumu
+  {"kt", &kt, 0, 100, 40.0f},           // %/tur       sol-sağ farkı (yön tutma ve dönüş)
+  {"ktd", &ktd, 0, 50, 12.0f},          // %/(tur/s)   sol-sağ fark hızı (dönüş sönümü)
   {"aciSifir", &aciSifir, -20, 20, 0.0f},  // derece, dik duruş açısı (kalibrasyon)
   {"oluSol", &oluSol, 0, 30, 0.0f},        // %, sol motoru döndürmeye başlatan doluluk
   {"oluSag", &oluSag, 0, 30, 0.0f},        // %, sağ motor
@@ -59,7 +61,7 @@ Param PARAM[] = {
   {"maxDoluluk", &maxDoluluk, 10, 90, 60.0f},
   {"kesmeAci", &kesmeAci, 5, 60, 30.0f},   // derece
   {"beklemeAci", &beklemeAci, 1, 15, 3.0f},
-  {"filtreTau", &filtreTau, 0.05f, 5, 0.5f},  // s, tamamlayıcı filtre zaman sabiti
+  {"filtreTau", &filtreTau, 0.05f, 5, 1.5f},  // s, tamamlayıcı filtre zaman sabiti
   {"jiroIsaret", &jiroIsaret, -1, 1, 1.0f},
   {"aciIsaret", &aciIsaret, -1, 1, 1.0f},
   {"motorIsaret", &motorIsaret, -1, 1, 1.0f},
@@ -74,6 +76,11 @@ Param PARAM[] = {
   {"egimSinir", &egimSinir, 1, 100, 10.0f},       // %, 5 ms'de en çok doluluk değişimi
   {"hizKaynak", &hizKaynak, 0, 2, 0.0f},
   {"sagTekKanal", &sagTekKanal, 0, 1, 1.0f},     // 1: sağ enkoder yalnız B kanalı, yön soldan          // 0: iki teker ortalaması, 1: yalnız sol, 2: yalnız sağ (18 Ara: sağ A kanalı ölü)
+  {"profilHiz", &profilHiz, 0.1f, 5, 1.0f},      // tur/s, ileri/geri giderken en büyük hız (1 tur ≈ 20 cm)
+  {"profilIvme", &profilIvme, 0.1f, 10, 1.5f},   // tur/s², ileri/geri ivme
+  {"donHiz", &donHiz, 0.1f, 5, 1.0f},            // tur/s, dönüşte sol-sağ fark hızı
+  {"donIvme", &donIvme, 0.1f, 10, 2.0f},         // tur/s²
+  {"tekerArasi", &tekerArasi, 0.1f, 0.4f, 0.20f}, // m, iki teker temas noktası arası (dönüş açısı için)
 };
 const int NPARAM = sizeof(PARAM) / sizeof(PARAM[0]);
 Preferences nvs;
@@ -183,7 +190,13 @@ volatile bool dikIste = false;
 volatile bool sifirlaIste = false;
 volatile float testSol = 0, testSag = 0;
 volatile uint32_t testBitis = 0;
-float ileriKomut = 0, donusKomut = 0;  // % (elle sürüş, ileride Ö2)
+// Hareket komutları: hedef konum/yön; referans bunlara yamuk profille gider
+const float TEKER_CEVRE = 2 * PI * 0.0325f;   // m (65 mm teker)
+float ileriKomut = 0, donusKomut = 0;          // elle sürüş: tur/s (ileri), tur/s (sol-sağ fark)
+volatile float hedefKonum = 0, hedefFark = 0;  // tur
+volatile bool hareketSifirla = false;
+float konumRef = 0, hizRef = 0, farkRef = 0, farkHizRef = 0;
+volatile float fark = 0, farkHiz = 0;
 
 // Kontrol döngüsü çıktıları (web/seri için)
 volatile float aci = 0, aciIvme = 0, jiro = 0, u = 0, uSol = 0, uSag = 0, hiz = 0, konum = 0, pil = 0;
@@ -220,6 +233,19 @@ void baslat(bool web) {
 }
 
 float suzgecK(float hz) { return hz <= 0 ? 1.0f : 1.0f - expf(-2.0f * PI * hz * DT); }
+
+// Yamuk hız profili: ref, hedefe vmax ve amax sınırlarıyla gider, hedefte durur
+void profil(float hedef, float &ref, float &v, float vmax, float amax) {
+  float e = hedef - ref;
+  float vDur = sqrtf(2.0f * amax * fabsf(e));            // tam hedefte durmak için en büyük hız
+  float vIst = constrain(e >= 0 ? vDur : -vDur, -vmax, vmax);
+  v += constrain(vIst - v, -amax * DT, amax * DT);
+  ref += v * DT;
+  if (fabsf(hedef - ref) < 0.002f && fabsf(v) < 2 * amax * DT) { ref = hedef; v = 0; }
+}
+// Gidilecek mesafe (m) ve dönüş açısı (derece, artı = sağa) → tur
+void git(float metre) { hedefKonum += metre / TEKER_CEVRE; }
+void don(float derece) { hedefFark += derece / 360.0f * 2 * PI * tekerArasi / TEKER_CEVRE; }
 
 // Ölü bölge ölçümü (KAPALI iken, tekerler HAVADA): doluluğu %0,5 adımlarla artırır,
 // teker 150 ms'de 8 sayımdan fazla dönünce o değeri alır. Her teker ve yön için.
@@ -331,7 +357,16 @@ void kontrolGorevi(void *) {
     hizSuz += b * (hAni - hizSuz);
     hiz = hizSuz;
     konum = (hizKaynak > 1.5f ? sr : hizKaynak > 0.5f ? sl : 0.5f * (sl + sr)) / SAYIM_TUR;
-    float fark = (sl - sr) / SAYIM_TUR;
+    fark = (sl - sr) / SAYIM_TUR;
+    farkHiz += b * (((dS - dR) / SAYIM_TUR / (n * DT)) - farkHiz);
+    if (hareketSifirla || durum != DENGE) {
+      hedefKonum = konumRef = konum; hedefFark = farkRef = fark; hizRef = farkHizRef = 0;
+      ileriKomut = donusKomut = 0; hareketSifirla = false;
+    } else {
+      hedefKonum += ileriKomut * DT; hedefFark += donusKomut * DT;
+      profil(hedefKonum, konumRef, hizRef, profilHiz, profilIvme);
+      profil(hedefFark, farkRef, farkHizRef, donHiz, donIvme);
+    }
 
     float hata = aci - aciSifir;
     Durum d = durum;
@@ -346,7 +381,7 @@ void kontrolGorevi(void *) {
           dikSayac = 0; integral = 0; cikisSifirla(); jiroD = g;
           noInterrupts(); sayacSol = sayacSag = 0; interrupts(); sl = sr = 0;
           for (int i = 0; i < HG; i++) gecSol[i] = gecSag[i] = 0;
-          hizSuz = 0;
+          hizSuz = 0; farkHiz = 0; hareketSifirla = true;
           durum = DENGE; d = DENGE; sebep = "dengede"; Serial.println("# DENGE basladi"); } }
       else dikSayac = 0;
       u = uSol = uSag = 0;
@@ -358,13 +393,14 @@ void kontrolGorevi(void *) {
         float p = kp * hata, dd = kd * jiroD;
         float yeniI = integral + ki * hata * DT;
         yeniI = constrain(yeniI, -integralSinir, integralSinir);
-        float ham = p + yeniI + dd + kv * hiz + kx * konum + ileriKomut;
+        float hv = kv * (hiz - hizRef) + kx * (konum - konumRef);
+        float ham = p + yeniI + dd + hv;
         // doyumda integrali dondur
         if (fabsf(ham) < maxDoluluk || (ham > 0) != (hata > 0)) integral = yeniI;
-        ham = p + integral + dd + kv * hiz + kx * konum + ileriKomut;
+        ham = p + integral + dd + hv;
         ham *= motorIsaret;
         float cik = ham;
-        float don = -kt * fark + donusKomut;
+        float don = kt * (farkRef - fark) + ktd * (farkHizRef - farkHiz);
         float s1 = motorCikis(0, cik + don);
         float s2 = motorCikis(1, cik - don);
         digitalWrite(PIN_EN, HIGH);
@@ -493,8 +529,12 @@ void webKomut() {
     webBaslatti = true; sonKalp = millis();
     durum = TEST; sebep = "motor testi";
   } else if (c == "surus") {
-    ileriKomut = constrain(sunucu.arg("ileri").toFloat(), -20, 20);
-    donusKomut = constrain(sunucu.arg("donus").toFloat(), -20, 20);
+    ileriKomut = constrain(sunucu.arg("ileri").toFloat(), -2, 2);
+    donusKomut = constrain(sunucu.arg("donus").toFloat(), -2, 2);
+  } else if (c == "git") {
+    git(constrain(sunucu.arg("m").toFloat(), -3, 3));
+  } else if (c == "don") {
+    don(constrain(sunucu.arg("derece").toFloat(), -360, 360));
   } else { sunucu.send(400, "text/plain", "bilinmeyen komut"); return; }
   sunucu.send(200, "application/json", paramJson());
 }
@@ -541,6 +581,8 @@ void seriIsle() {
     if (sscanf(c.c_str() + 1, "%23s %f", ad, &v) == 2 && paramAyarla(ad, v)) Serial.printf("# %s=%.4f\n", ad, v);
     else Serial.println("# hatali parametre");
   }
+  else if (k == 'g') { float m = c.substring(1).toFloat(); git(constrain(m, -3, 3)); Serial.printf("# git %.2f m\n", m); }
+  else if (k == 'r') { float d = c.substring(1).toFloat(); don(constrain(d, -360, 360)); Serial.printf("# don %.0f derece\n", d); }
   Serial.println("# hazir");
 }
 
@@ -608,7 +650,8 @@ void loop() {
   if (millis() - sonPil > 500) { sonPil = millis(); pil = analogReadMilliVolts(PIN_PIL) * PIL_BOLUCU / 1000.0f; }
   if (csvAkis && millis() - sonCsv >= 20) {
     sonCsv = millis();
-    Serial.printf("%lu,%.2f,%.1f,%.1f,%.3f,%.3f,%d\n", (unsigned long)millis(), aci - aciSifir, jiro, u, hiz, konum, (int)durum);
+    Serial.printf("%lu,%.2f,%.1f,%.1f,%.3f,%.3f,%d,%.3f,%.3f\n", (unsigned long)millis(), aci - aciSifir, jiro, u, hiz, konum,
+                  (int)durum, (float)fark, konumRef);
   }
   delay(1);
 }

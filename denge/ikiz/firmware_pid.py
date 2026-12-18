@@ -35,9 +35,26 @@ DER = 180.0 / math.pi
 CIKTI = KOK / "cikti" / "ikiz"
 
 # Robottaki kayıtlı ayarlar (18 Aralık 2026, en iyi yer denemesi)
-ROBOT = dict(kp=10.0, ki=2.0, kd=0.6, kv=4.0, kx=1.0, oluSol=15.75, oluSag=16.65, oluRampa=3.0, maxDoluluk=60.0,
+ROBOT = dict(kp=10.0, ki=2.0, kd=0.6, kv=4.0, kx=1.0, kt=40.0, ktd=12.0, profilHiz=1.0, profilIvme=1.5, donHiz=1.0,
+             donIvme=2.0, tekerArasi=0.20, oluSol=15.75, oluSag=16.65, oluRampa=3.0, maxDoluluk=60.0,
              kesmeAci=30.0, filtreTau=0.5, integralSinir=15.0, hizTau=0.01, hizPencereMs=25.0, dSuzgecHz=30.0,
              cikisSuzgecHz=0.0, egimSinir=10.0)
+
+
+# Simülasyonla seçilen ve robotta 30 s yerinde dengeyle doğrulanan ayar (18 Aralık 2026)
+YENI = dict(ROBOT, ki=0.0, kd=0.9, kv=40.0, kx=25.0, filtreTau=1.5)
+TEKER_CEVRE = 2 * math.pi * 0.0325
+
+
+def profil(hedef, ref, v, vmax, amax, DT):
+    e = hedef - ref
+    vdur = math.sqrt(2 * amax * abs(e))
+    vist = max(-vmax, min(vmax, vdur if e >= 0 else -vdur))
+    v += max(-amax * DT, min(amax * DT, vist - v))
+    ref += v * DT
+    if abs(hedef - ref) < 0.002 and abs(v) < 2 * amax * DT:
+        ref, v = hedef, 0.0
+    return ref, v
 
 
 def suzgec_k(hz: float, DT: float) -> float:
@@ -61,6 +78,15 @@ class Firmware:
         self.cikisOnceki = [0.0, 0.0]
         self.s0 = None
         self.hiz = self.konum = self.u = 0.0
+        self.fark = self.farkHiz = 0.0
+        self.hedefKonum = self.konumRef = self.hizRef = 0.0
+        self.hedefFark = self.farkRef = self.farkHizRef = 0.0
+
+    def git(self, metre: float) -> None:
+        self.hedefKonum += metre / TEKER_CEVRE
+
+    def don(self, derece: float) -> None:
+        self.hedefFark += derece / 360.0 * 2 * math.pi * self.g["tekerArasi"] / TEKER_CEVRE
 
     def motor_cikis(self, t: int, x: float) -> float:
         g = self.g
@@ -97,18 +123,24 @@ class Firmware:
         self.hizSuz += b * (hAni - self.hizSuz)
         self.hiz = self.hizSuz
         self.konum = 0.5 * (sl + sr) / self.N
+        self.fark = (sl - sr) / self.N
+        self.farkHiz += b * (((sl - self.gecS[eski]) - (sr - self.gecR[eski])) / self.N / (n * DT) - self.farkHiz)
+        self.konumRef, self.hizRef = profil(self.hedefKonum, self.konumRef, self.hizRef, g["profilHiz"], g["profilIvme"], DT)
+        self.farkRef, self.farkHizRef = profil(self.hedefFark, self.farkRef, self.farkHizRef, g["donHiz"], g["donIvme"], DT)
 
         hata = self.aci - self.aciSifir
         if abs(hata) > g["kesmeAci"]:
             return None
         p, dd = g["kp"] * hata, g["kd"] * self.jiroD
         yeniI = max(-g["integralSinir"], min(g["integralSinir"], self.integral + g["ki"] * hata * DT))
-        ham = p + yeniI + dd + g["kv"] * self.hiz + g["kx"] * self.konum
+        hv = g["kv"] * (self.hiz - self.hizRef) + g["kx"] * (self.konum - self.konumRef)
+        ham = p + yeniI + dd + hv
         if abs(ham) < g["maxDoluluk"] or (ham > 0) != (hata > 0):
             self.integral = yeniI
-        ham = p + self.integral + dd + g["kv"] * self.hiz + g["kx"] * self.konum
+        ham = p + self.integral + dd + hv
         self.u = ham
-        return self.motor_cikis(0, ham), self.motor_cikis(1, ham)
+        don = g["kt"] * (self.farkRef - self.fark) + g["ktd"] * (self.farkHizRef - self.farkHiz)
+        return self.motor_cikis(0, ham + don), self.motor_cikis(1, ham - don)
 
 
 @dataclasses.dataclass
@@ -125,7 +157,8 @@ class Gercek:
     tohum: int = 1
 
 
-def kos(g: dict, gc: Gercek, sure: float = 30.0, t: Tasarim | None = None) -> dict:
+def kos(g: dict, gc: Gercek, sure: float = 30.0, t: Tasarim | None = None, komutlar=()) -> dict:
+    """komutlar: [(t, "git", metre) | (t, "don", derece)]"""
     t = t or Tasarim.yukle()
     ay = ikiz_ayarlari(t)
     mot = motorlar(t, ay.J_rotor)["1000"]
@@ -143,7 +176,8 @@ def kos(g: dict, gc: Gercek, sure: float = 30.0, t: Tasarim | None = None) -> di
     cpr = mot.cpr
     n_alt = round(Ts / dt)
     N = int(round(sure / Ts))
-    kay = np.full((N, 7), np.nan)  # t, açı(dengeye göre), u, hız, konum, sol%, sağ%
+    kay = np.full((N, 10), np.nan)  # t, açı(dengeye göre), u, hız, konum, sol%, sağ%, konumRef, x [m], ψ [°]
+    kuyruk = sorted(komutlar)
     imu.guncelle(robot.theta_govde, 0.0, 0.0, 0.0)
     robot.elektrik(0.0, 0.0, V)
     duty = (0.0, 0.0)
@@ -153,6 +187,9 @@ def kos(g: dict, gc: Gercek, sure: float = 30.0, t: Tasarim | None = None) -> di
         tk = i * Ts
         if gc.itme_t is not None and abs(tk - gc.itme_t) < Ts / 2:
             robot.nu[2] += math.radians(gc.itme)
+        while kuyruk and kuyruk[0][0] <= tk + 1e-9:
+            _, tur, deger = kuyruk.pop(0)
+            getattr(fw, tur)(deger)
         gyro, ax, az = imu.oku()
         sR = enkoder_sayimi(robot.bagil_aci(0), cpr)
         sL = enkoder_sayimi(robot.bagil_aci(1), cpr)
@@ -171,7 +208,8 @@ def kos(g: dict, gc: Gercek, sure: float = 30.0, t: Tasarim | None = None) -> di
                 break
         if dustu is not None:
             break
-        kay[i] = (tk, (robot.theta_govde - gv.theta_trim) * DER, fw.u, fw.hiz, fw.konum, c[0], c[1])
+        kay[i] = (tk, (robot.theta_govde - gv.theta_trim) * DER, fw.u, fw.hiz, fw.konum, c[0], c[1], fw.konumRef, robot.q[0],
+                  robot.q[1] * DER)
     kay = kay[~np.isnan(kay[:, 0])]
     return {"kayit": kay, "dustu": dustu, "sure": sure}
 

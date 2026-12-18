@@ -59,7 +59,7 @@ canvas{width:100%;height:220px;background:var(--bg);border-radius:6px}
 <section>
 <h2>Denge PID</h2>
 <div id="gPid"></div>
-<p class="ipucu">u = kp·eğim + ki·∫eğim + kd·jiro + kv·hız + kx·konum. İleri eğim artı, artı u tekerleri ileri sürer.</p>
+<p class="ipucu">u = kp·eğim + ki·∫eğim + kd·jiro + kv·(hız − hız_ref) + kx·(konum − konum_ref). Ki'yi 0 bırak (sim: dik açı hatasında robotu kaçırıyor). İleri eğim artı, artı u tekerleri ileri sürer.</p>
 </section>
 
 <section>
@@ -104,10 +104,14 @@ canvas{width:100%;height:220px;background:var(--bg);border-radius:6px}
 </section>
 
 <section>
-<h2>Sürüş (dengedeyken)</h2>
-<div class="sat"><label>İleri %</label><input type="range" id="sI" min="-10" max="10" step="0.5" value="0" oninput="surus()"><span id="sIv">0</span></div>
-<div class="sat"><label>Dönüş %</label><input type="range" id="sD" min="-15" max="15" step="0.5" value="0" oninput="surus()"><span id="sDv">0</span></div>
-<div class="dug"><button onclick="sI.value=0;sD.value=0;surus()">Sıfırla</button></div>
+<h2>Hareket (dengedeyken)</h2>
+<div class="dug"><button onclick="kmt('git&m=0.5')">İleri 0,5 m</button><button onclick="kmt('git&m=-0.5')">Geri 0,5 m</button>
+<button onclick="kmt('git&m=1')">İleri 1 m</button><button onclick="kmt('git&m=-1')">Geri 1 m</button></div>
+<div class="dug"><button onclick="kmt('don&derece=-90')">Sola 90°</button><button onclick="kmt('don&derece=90')">Sağa 90°</button></div>
+<div class="sat"><label>Elle ileri (tur/s)</label><input type="range" id="sI" min="-1.5" max="1.5" step="0.1" value="0" oninput="surus()"><span id="sIv">0</span></div>
+<div class="sat"><label>Elle dönüş (tur/s)</label><input type="range" id="sD" min="-1.5" max="1.5" step="0.1" value="0" oninput="surus()"><span id="sDv">0</span></div>
+<div class="dug"><button onclick="sI.value=0;sD.value=0;surus()">Elle sürüşü durdur</button></div>
+<p class="ipucu">1 tur ≈ 20 cm. Hız ve ivme sınırları: profilHiz, profilIvme, donHiz, donIvme. Yön tutma: kt, ktd.</p>
 <p class="ipucu">İlk denemelerde dokunma. Kaydedilmez.</p>
 </section>
 
@@ -125,7 +129,7 @@ canvas{width:100%;height:220px;background:var(--bg);border-radius:6px}
 <script>
 const GRUP={
  gPid:[['kp','Kp',0,40,0.1],['ki','Ki',0,100,0.5],['kd','Kd',0,3,0.01],['integralSinir','I sınırı %',0,50,1]],
- gDis:[['kv','Kv',-20,20,0.1],['kx','Kx',-20,20,0.1],['kt','Düz gitme',0,30,0.5],['hizPencereMs','Hız penceresi ms',5,60,5],['hizTau','Hız süzgeci s',0.001,0.3,0.001],['hizKaynak','Hız: 0 ort 1 sol 2 sağ',0,2,1],['sagTekKanal','Sağ enk. tek kanal',0,1,1]],
+ gDis:[['kv','Kv',-50,50,0.5],['kx','Kx',-50,50,0.5],['kt','Yön Kt',0,100,1],['ktd','Yön Ktd',0,50,0.5],['profilHiz','Gidiş hızı tur/s',0.1,3,0.1],['profilIvme','Gidiş ivmesi',0.1,5,0.1],['donHiz','Dönüş hızı tur/s',0.1,3,0.1],['donIvme','Dönüş ivmesi',0.1,5,0.1],['tekerArasi','Teker arası m',0.1,0.4,0.005],['hizPencereMs','Hız penceresi ms',5,60,5],['hizTau','Hız süzgeci s',0.001,0.3,0.001],['hizKaynak','Hız: 0 ort 1 sol 2 sağ',0,2,1],['sagTekKanal','Sağ enk. tek kanal',0,1,1]],
  gSuz:[['dSuzgecHz','D süzgeci Hz',0,100,1],['cikisSuzgecHz','Çıkış süzgeci Hz',0,100,1],['egimSinir','Değişim sınırı %/5ms',1,100,1]],
  gKal:[['aciSifir','Dik açı °',-20,20,0.05],['oluSol','Ölü bölge sol %',0,25,0.5],['oluSag','Ölü bölge sağ %',0,25,0.5],['oluRampa','Ölü b. rampası %',0.1,10,0.1],['filtreTau','Filtre τ s',0.05,3,0.05],
        ['solKazanc','Sol kazanç',0.5,1.5,0.01],['sagKazanc','Sağ kazanç',0.5,1.5,0.01],
@@ -143,6 +147,7 @@ function msj(t){$('mesaj').textContent=t;clearTimeout(msj.z);msj.z=setTimeout(()
 async function ayar(k,v){try{const r=await fetch(`/ayar?${k}=${encodeURIComponent(v)}`);if(!r.ok)throw await r.text();goster(await r.json());msj(k+' = '+v)}catch(e){msj('hata: '+e)}}
 async function komut(c,ek=''){try{const r=await fetch('/komut?c='+c+ek);if(!r.ok)throw await r.text();goster(await r.json());msj(c+' tamam')}catch(e){msj('hata: '+e)}}
 function test(a,b){const y=+$('tYs').value,s=+$('tSs').value;komut('test',`&sol=${a*y}&sag=${b*y}&ms=${s}`)}
+function kmt(x){komut(x.split('&')[0],'&'+x.split('&').slice(1).join('&'))}
 function surus(){$('sIv').textContent=sI.value;$('sDv').textContent=sD.value;fetch(`/komut?c=surus&ileri=${sI.value}&donus=${sD.value}`)}
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='INPUT'){e.preventDefault();komut('dur')}});
 async function dongu(){
