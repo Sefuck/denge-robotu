@@ -29,10 +29,10 @@ def test_site_ve_referans_kaynaklari_etiketli(tasarim):
             assert "cdtp-robot.netlify.app" in k["kaynak"] and "Mete'nin seçimiyle kesinleşecek" in k["kaynak"], yol
         if k["durum"] == "doğrulanamadı":
             assert "[doğrulanamadı]" in k["kaynak"], yol
-    # Motor veri sayfası değerleri ön listede yok: rcdrone referansı, doğrulanamadı
+    # Motor veri sayfası değerleri ön listede yok: satıcının veri sayfası, doğrulanamadı
     for alan in ("reduksiyon", "durma_torku", "durma_akimi", "bosta_akim"):
-        k = tasarim.kayit(f"motor_adayi.{alan}")
-        assert k["durum"] == "doğrulanamadı" and "rcdrone" in k["kaynak"]
+        k = tasarim.kayit(f"motor_satin_alinan.{alan}")
+        assert k["durum"] == "doğrulanamadı" and "veri sayfası" in k["kaynak"]
 
 
 @pytest.mark.parametrize(
@@ -42,7 +42,7 @@ def test_site_ve_referans_kaynaklari_etiketli(tasarim):
         lambda v: v["teker"]["yaricap"].update(durum="uydurma"),
         lambda v: v["teker"]["yaricap"].update(deger=0.5),  # aralık dışı
         lambda v: v["teker"]["kutle"].update(durum="öneri"),  # fiziksel parametre öneri olamaz
-        lambda v: v["motor_adayi"]["durma_torku"].update(kaynak="rcdrone"),  # [doğrulanamadı] etiketi yok
+        lambda v: v["motor_satin_alinan"]["durma_torku"].update(kaynak="satıcı"),  # [doğrulanamadı] etiketi yok
     ],
 )
 def test_hatali_parametre_dosyasi_reddedilir(tasarim, bozma):

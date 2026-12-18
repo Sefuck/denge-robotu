@@ -10,7 +10,7 @@
 
 > **Danışman planındaki teslimat:** "Ters sarkaç matematiksel modeli, motor tork/hız hesapları ve ilaç kutusu yuvasının kütle merkezi analizi dokümanı."
 >
-> **Durum:** Teker ve batarya henüz alınmadı; motorlar alındı (§11) ama ölçülmedi. **Hiçbir fiziksel parametre ölçülmedi** (§2). Ön malzeme listesi, cdtp-robot.netlify.app'teki referans malzeme listesinden derlendi; Mete'nin seçimiyle kesinleşecek. Bu değerler belgede "ön liste" diye işaretlidir. Motor veri sayfası değerleri rcdrone referans tablosundan alındı ("[doğrulanamadı]"); listede olmayan değerler tahmini kaldı. Her değerin kaynağı ve makul aralığı parametre dosyasında yazılıdır. Parçalar gelince değerler ölçülecek, dosya güncellenecek ve belge aynı komutla yeniden üretilecek. Kontrol yöntemi 6. haftada seçilecek; model PID, LQR ve MPC'nin üçüne de temel olacak biçimde verilmiştir. §12'de bu modelin üstüne kapalı çevrim bir simülasyon (dijital ikiz) kuruldu: PID ve LQI kontrolcüleri, Kalman ve tamamlayıcı süzgeç simülasyonda çalışıyor, donanımda henüz çalışmadı.
+> **Durum:** Teker ve batarya henüz alınmadı; motorlar alındı (§10) ama ölçülmedi. **Hiçbir fiziksel parametre ölçülmedi** (§2). Ön malzeme listesi, cdtp-robot.netlify.app'teki referans malzeme listesinden derlendi; Mete'nin seçimiyle kesinleşecek. Bu değerler belgede "ön liste" diye işaretlidir. Motor değerleri satıcının (direnc.net) veri sayfasından alındı ("[doğrulanamadı]"); listede olmayan değerler tahmini kaldı. Her değerin kaynağı ve makul aralığı parametre dosyasında yazılıdır. Parçalar gelince değerler ölçülecek, dosya güncellenecek ve belge aynı komutla yeniden üretilecek. Kontrol yöntemi 6. haftada seçilecek; model PID, LQR ve MPC'nin üçüne de temel olacak biçimde verilmiştir. §11'de bu modelin üstüne kapalı çevrim bir simülasyon (dijital ikiz) kuruldu: PID ve LQI kontrolcüleri, Kalman ve tamamlayıcı süzgeç simülasyonda çalışıyor, donanımda henüz çalışmadı.
 
 ## Özet
 
@@ -24,10 +24,8 @@
 | Aynı iş, tam model, $T$ = @@T_ref@@ s referans manevra ($J_m$ = 0 … @@jm_ust@@ kg·m²) | @@tepe_ref@@ … @@tepe_ref_jm_ust@@ N·m | §4.3 |
 | **Önerilen motor gereksinimi** (motor başına, teker milinde, batarya min. geriliminde) | **≥ @@tA@@ N·m (@@tA_kgfcm@@ kgf·cm) @ @@nA@@ dev/dk; boşta devir > @@nB@@ dev/dk** | §4.5 |
 | Enkoder | ≥ @@cpr_min@@ sayım / teker devri (x4 kod çözme sonrası) | §4.6 |
-| **Aday motor (ön liste): @@aday_ad@@** | Katsayısız @@aday_gecer_SFsiz@@, SF = @@SF@@ ile @@aday_gecer_SF@@ (boş bataryada SF @@sf_min@@); öneri: **@@en_iyi_ad@@** (SF @@en_iyi_sf@@) | §4.7 |
-| **Motor tipi: step seçeneği** (geçici eğri, [doğrulanamadı]) | Boş bataryada SF @@st_sf_alt@@–@@st_sf_ust@@ (DC 333 RPM: @@st_sf_dc@@); +@@st_dm@@ kg; pil ≈ @@st_h@@ saat (DC: ≈ @@st_h_dc@@); ≈ @@st_c_fark@@ TL ucuz. Öneri: bir motorla ölç, geçerse step + AS5600 | §10 |
-| **Satın alınan motor: JGB37-520 1000 RPM** | **@@sa_karar@@**: boş pilde SF @@sa_sf_min@@ (dolu @@sa_sf_max@@), enkoder @@sa_cpr@@ / @@sa_cpr_min@@ sayım. Öneri: değişim (333 RPM) ya da 1:3 kayış (SF @@sa_k3_sf@@) | §11 |
-| **Simülasyon (dijital ikiz)** | 1000 RPM ile ana matriste @@ik_gecen_ana@@ alt test geçti; ±10° yerine boş pilde @@ik_pay_1000_bos@@°'ye kadar toparlanır (530: @@ik_pay_530_bos@@°, 333: @@ik_pay_333_bos@@°). Karar: @@ik_karar_kisa@@; motor ölçülmeli | §12 |
+| **Kullanılan motor: JGB37-520 1000 RPM** | Boş pilde SF @@sa_sf_min@@ (dolu @@sa_sf_max@@), enkoder @@sa_cpr@@ / @@sa_cpr_min@@ sayım | §10 |
+| **Simülasyon (dijital ikiz)** | 1000 RPM ile ana matriste @@ik_gecen_ana@@ alt test geçti; ±10° yerine boş pilde @@ik_pay_1000_bos@@°'ye kadar toparlanır | §11 |
 | **Önerilen yuva** | Üst plakada, aksın tam üstünde ($x = y = 0$), kutu yatık ve uzun kenarı yanal; boşluk ≤ @@bosluk@@ mm, duvar ≈ @@duvar@@ mm | §5.5 |
 
 **Öne çıkan bulgular**
@@ -38,10 +36,8 @@
 4. **Kutunun dengeye etkisi küçüktür.** Kutu (@@kutu_kutle@@ g, tahmini) toplam kütlenin %@@kutu_orani@@'idir. Üst yuvada kutu eklenince $l$ @@dl_oner@@ mm artar, kutup %@@dp_oner@@ değişir. Bu yüzden aynı kazançlar kutulu ve kutusuz çalışmalıdır. Final testlerinin hepsi kutulu olduğundan kazançlar yine de kutuyla ayarlanmalıdır [öneri] (§5.2).
 5. **Yere değme açısı ileri @@temas@@°, geri @@temas_geri@@°'dir.** İleride sınırı @@temas_nokta@@ belirler. Toparlanmadaki aşım bu açıya yaklaşırsa iki teker dışında bir parça yere değer ve alt test düşer (şartname §7). Aksa teker yarıçapından yakın parçalar hiç değmez (motor braketleri böyle) [öneri] (§5.6).
 6. **Pasif kararlılık ön testi tasarım gereği sağlanır.** KM aksın üstünde olduğu sürece robot enerjisizken ±10°'den @@t_hepsi_min@@–@@t_hepsi_max@@ s içinde düşer, yani 5 s sınırının yaklaşık @@pasif_kat@@ katı payla. KM aksın altına inerse robot pasif kararlı olur ve şartname §4.1 ihlal edilir; bu durum testlerde yakalanır (§3.7).
-7. **Ön listedeki aday motor (@@aday_ad@@) katsayısız yeterli, SF = @@SF@@ ile değil.** Boş bataryada (@@V_min@@ V) A noktasında @@aday_tauA@@ N·m verir; katsayısız gereksinim @@tA0@@, SF'li @@tA@@ N·m. Sağladığı katsayı @@sf_min@@ (nominal gerilimde @@sf_nom@@). Aynı fiyattaki @@en_iyi_ad@@ varyantı boş bataryada SF @@en_iyi_sf@@ (nominalde @@en_iyi_sf_nom@@) sağlar, enkoder çözünürlüğünü de karşılar. Mete'ye öneri §4.7'de.
-8. **Step motor hesapta yeterli görünüyor, ama eğrisi ölçülmedi.** 17HS4401'in pull-out eğrisi bulunamadı; kardeş motorlardan türetilen geçici eğriyle boş bataryada SF @@st_sf_alt@@–@@st_sf_ust@@ çıkar, rezonans çukuruna denk gelirse @@st_sf_rez@@. Giriş teker ivmesi olunca hareket modeli bilinmeyen motor parametrelerine bağlı kalmaz. Bedeli +@@st_dm@@ kg ve ≈ @@st_h@@ saat pil süresidir. DRV8825'in @@st_I@@ A limiti tepe değer olduğu için motor etiket torkunun %@@st_I_tam@@'ini verir. Karar eşiği ve ölçüm planı §10.10–10.11'de.
-9. **Ekip 1000 RPM motoru aldı; bu motor sınırda.** Robotu dengeler ve ±10°'den toparlar (boş pilde katsayısız pay @@sa_sf_min@@), ama 2 kat emniyet yok, toparlanmayı motor sınırlar ve enkoder @@sa_cpr@@ sayımla hedefin altında. Değişim mümkünse 333 RPM, değilse 1:3 kayış önerilir; daha küçük teker işe yaramaz. Motorlar ölçülünce karar yeniden üretilir (§11). **Güncelleme:** kapalı çevrim simülasyonu bu öneriyi değiştirdi (madde 10).
-10. **Dijital ikiz: satın alınan motor final testlerini simülasyonda geçiyor.** Motor (PWM → akım → tork, pil, sürtünme, dişli boşluğu), teker kayması, MPU6050 ve enkoder modeli, 200 Hz döngü ve gecikmelerle 1000 RPM motor ana matriste @@ik_gecen_ana@@ alt testi geçti; ±10° yerine boş pilde @@ik_pay_1000_bos@@°'ye kadar toparlanıyor. 333 RPM daha fazla pay sağlamıyor (@@ik_pay_333_bos@@°): yansıyan rotor ataleti ve sürtünme oranla büyüyor, büyük açıda devir sınırı geliyor. Bu yüzden değişim önerisi askıya alındı; sonuç ölçülmemiş rotor ataletine ve dişli boşluğuna bağlı olduğu için motor ölçülmeli (§12).
+7. **Kullanılan motor JGB37-520 1000 RPM.** El hesabına göre robotu dengeler ve ±10°'den toparlar (boş pilde katsayısız pay @@sa_sf_min@@), ama 2 kat emniyet yok, toparlanmayı motor sınırlar ve enkoder @@sa_cpr@@ sayımla hedefin altında (§10). Kapalı çevrim simülasyonu bu motorla final testlerinin geçtiğini gösteriyor (madde 8).
+8. **Dijital ikiz: kullanılan motor final testlerini simülasyonda geçiyor.** Motor (PWM → akım → tork, pil, sürtünme, dişli boşluğu), teker kayması, MPU6050 ve enkoder modeli, 200 Hz döngü ve gecikmelerle 1000 RPM motor ana matriste @@ik_gecen_ana@@ alt testi geçti; ±10° yerine boş pilde @@ik_pay_1000_bos@@°'ye kadar toparlanıyor. Sonuç ölçülmemiş rotor ataletine ve dişli boşluğuna bağlı olduğu için motor ölçülmeli (§11).
 
 ---
 
@@ -69,7 +65,7 @@
 
 ### 2.1 Robotun fiziksel parametreleri (hiçbiri ölçülmedi)
 
-Aşağıdaki @@n_fiziksel@@ parametre `parametreler.toml` dosyasından otomatik alınmıştır. Durumlar: **ön liste** = ön malzeme listesi (cdtp-robot.netlify.app'teki referans malzeme listesinden derlendi; Mete'nin seçimiyle kesinleşecek), **[doğrulanamadı]** = rcdrone satıcı referans tablosu (ürünle eşleştiği doğrulanamadı), **tahmini** = listede olmayan, mühendislik tahmini. Testler, fiziksel bir parametrenin bu üçü ve "ölçülmüş" dışında bir durumla girilmesini engeller.
+Aşağıdaki @@n_fiziksel@@ parametre `parametreler.toml` dosyasından otomatik alınmıştır. Durumlar: **ön liste** = ön malzeme listesi (cdtp-robot.netlify.app'teki referans malzeme listesinden derlendi; Mete'nin seçimiyle kesinleşecek), **[doğrulanamadı]** = satıcı veri sayfası (ürünle eşleştiği doğrulanamadı), **tahmini** = listede olmayan, mühendislik tahmini. Testler, fiziksel bir parametrenin bu üçü ve "ölçülmüş" dışında bir durumla girilmesini engeller.
 
 @@tablo_fiziksel@@
 
@@ -378,7 +374,7 @@ Tahmini μ = @@mu@@ ile bu değer @@cekis@@ N·m (toplam), yani motor başına @
 
 Referans manevra (@@T_ref@@ s, $J_m$ = 0) yalnız μ ≥ @@mu_gerek_ref@@ ister ve rahattır. El hesabının emniyet katsayılı değeri ise μ ≥ @@mu_gerek_el@@ gerektirir, yani çekiş sınırını aşar. Bu tutarsızlık değildir: önerilen motorun torku zemine tamamen aktarılamaz, bu yüzden toparlanmada sınırı motor değil zemin koyar. Kontrolcünün tork doyumu çekiş sınırının altına ayarlanmalıdır, aksi hâlde teker kayar ve enkoder hız kestirimi bozulur [öneri].
 
-### 4.5 Motor seçim gereksinimi (Mete'nin adayıyla karşılaştırma)
+### 4.5 Motor gereksinimi
 
 Gereksinim noktaları motor başına ve teker milindedir:
 
@@ -408,24 +404,6 @@ Sınırdaki motorlar (batarya min. geriliminde):
 
 @@tablo_batarya@@
 
-**Mete için karşılaştırma şablonu.** Adayın veri sayfası değerleri komut satırına girilir; araç adayı batarya min. geriliminde A, A', B noktalarına, enkoder çözünürlüğüne ve aşırı gerilime göre sınar, sürücü ve sigorta boyutu için tepe akımı verir:
-
-```
-python -m denge.motor --ad "Aday-1" --gerilim 12 --bosta-devir <dev/dk> --durma-torku <kgf·cm> \
-    --durma-akimi <A> --bosta-akim <A> --reduksiyon <N> --ppr <darbe/devir> [--rotor-ataleti <g·cm²>]
-```
-
-| Veri sayfası alanı | Aday 1 | Aday 2 | Neden gerekli |
-|---|---|---|---|
-| Nominal gerilim [V] | | | $n_0$, $\tau_s$ ölçeklemesi; aşırı gerilim kontrolü |
-| Boşta çıkış devri [dev/dk] | | | B noktası, hız payı |
-| Durma torku [kgf·cm] | | | A noktası |
-| Durma / boşta akım [A] | | | $K_t$, $R$, tepe akım → sürücü ve sigorta (Mete) |
-| Redüksiyon oranı $N$ | | | Enkoder sayımı, $J_m = J_\text{rotor}N^2$ |
-| Enkoder PPR (motor milinde) | | | §4.6 |
-| Rotor ataleti [g·cm²] (varsa) | | | $J_m$ (§3.8, §4.3) |
-| Kütle [g] | | | Kütle bütçesi, KM (§5) |
-
 ### 4.6 Enkoder gereksinimi
 
 Hız, enkoder sayımının $T_v$ penceresindeki farkından kestirilir. Bir sayımlık nicemleme adımının hız karşılığı $\Delta v = 2\pi r / (\text{CPR}\cdot T_v)$'dir. Hedef $\Delta v \le$ @@dv_hedef@@ m/s ve $T_v$ = @@pencere_ms@@ ms [öneri]; bu hedef, Ö1'deki 3 s durmada hız kestiriminin gürültüsüz olması için seçildi:
@@ -444,33 +422,6 @@ Tepe devirde (@@n_max@@ dev/dk) sayım frekansı ≈ @@f_sayim@@ kHz'dir. Bir sa
 1. **Enkoder tekerin gövdeye göre açısını ölçer** (stator gövdeye bağlıdır). Gerçek teker dönüşü $\varphi = \varphi_\text{enk} + \theta$ olduğundan $x = r(\varphi_\text{enk} + \theta)$, $\dot x = r(\dot\varphi_\text{enk} + \dot\theta)$ olur. Bu düzeltme yapılmazsa 10°'de @@hata_x@@ mm konum, $\dot\theta$ = 1 rad/s'de @@hata_v@@ cm/s hız hatası oluşur. Bu düzeltme 5. haftanın durum kestiricisine eklenmelidir [öneri].
 2. Sapma açısı iki tekerin farkından $\psi = r(\varphi_R - \varphi_L)/d$ olarak hesaplanır. Fark alındığında $\theta$ terimi sadeleşir.
 3. Kuadratür sayımı için donanım sayacı (STM32 zamanlayıcı enkoder kipi veya ESP32 PCNT gibi) önerilir. Tablodaki frekanslar kesme tabanlı sayım için de düşüktür, ama donanım sayacı işlemci yükünü sıfırlar [öneri].
-
-### 4.7 Aday motor: @@aday_ad@@ (Mete'ye öneri)
-
-Ön malzeme listesinde motor olarak JGB37-520 12 V 530 RPM, Hall enkoderli model yer alıyor. Veri sayfası değerleri listede yok; rcdrone listesindeki referans tablodan alındı ve **[doğrulanamadı]** olarak işaretlendi: oran 1:@@aday_N@@, boşta @@aday_n0@@ dev/dk, durma torku @@aday_ts_kgfcm@@ kgf·cm (@@aday_ts@@ N·m), durma akımı 2,4 A, boşta akım 0,15 A, 12 V'ta. Satıcı bu tabloyu "yalnız referans" diye veriyor. Aday, `python -m denge.motor --dosyadaki-aday --oran-taramasi` ile sınandı. Aday batarya min. geriliminde (@@V_min@@ V, ön listedeki boş pil gerilimi) değerlendirildi; tork ve devir gerilimle orantılı ölçeklendi.
-
-@@tablo_aday@@
-
-A noktasında adayın sağladığı emniyet katsayısı (mevcut tork / katsayısız el hesabı): boş batarya @@sf_min@@, nominal @@sf_nom@@, tam dolu @@sf_max@@.
-
-**Oran taraması.** Aynı motor gövdesinin rcdrone referans serisindeki diğer oranları, boş batarya geriliminde aynı gereksinime karşı sınandı:
-
-@@tablo_oran@@
-
-Seriye uydurulan sürekli model (12 V'ta $\tau_s \approx$ @@fit_c@@ kgf·cm × N, $n_0 \approx$ @@fit_K@@ / N dev/dk) ile A (SF) ve B noktalarını birlikte karşılayan oran aralığı:
-
-- Boş batarya (@@V_min@@ V): @@oran_araligi_min@@.
-- Nominal (@@V_nom@@ V): @@oran_araligi_nom@@.
-
-**Mete'ye öneri [öneri]:**
-
-1. **530 RPM varyantı çalışır ama emniyet payı düşüktür.** ±10° toparlanma torkunu katsayısız karşılar; 2 emniyet katsayısıyla karşılamaz (boş bataryada @@sf_min@@, nominalde @@sf_nom@@). Bu torkla bile teker zeminin aktarabileceği torku (çekiş sınırı @@cekis_motor@@ N·m/motor) aşabildiği için toparlanmayı motor değil zemin sınırlar. Ancak bu, yansıyan rotor ataleti $J_m$ ≤ @@jm_esik_s@@ kg·m² ise geçerlidir ve $J_m$ henüz bilinmiyor. Enkoder 4 × 11 × @@aday_N@@ = @@cpr_aday@@ sayım/teker devri verir; @@cpr_min@@ hedefinin altındadır. Bu varyant alınırsa hız kestirim penceresi en az @@pencere_gerek@@ ms'ye çıkarılmalıdır (yazılımda; 200 Hz'de 3 örnek = 15 ms).
-2. **Tercih: aynı fiyattaki @@en_iyi_ad@@ varyantı.** Boş bataryada A noktasında @@en_iyi_tau@@ N·m verir: SF @@en_iyi_sf@@, yani hedefin %@@en_iyi_eksik@@ altında; nominal gerilimde SF @@en_iyi_sf_nom@@ ile karşılar. Referans serisinde boş bataryada hedefe en yakın oran budur; B noktasında yeterli hız payı bırakır ($n_0$ = @@en_iyi_n0@@ ≥ @@nB@@ dev/dk); enkoder @@en_iyi_cpr@@ sayım ile hedefi karşılar. Ön liste de bu varyantı "daha çok tork" için alternatif olarak gösteriyor.
-3. **Bedeli:** Yansıyan rotor ataleti oranın karesiyle büyür (530 RPM'e göre ×@@en_iyi_oran2@@). $J_m$, kutbu yavaşlatır ama gereken torku artırır (§4.3). Motor gelince ilk iş serbest yavaşlama deneyiyle $J_m$'yi ölçmektir.
-4. **Sürekli yük düşüktür:** Dengede ortalama tork, 10°'deki tutma torkunun bile altındadır (@@tutma_motor@@ N·m/motor). Bu değer iki varyantın en yüksek verim noktası torkunun (530 RPM: @@aday_verim@@, önerilen: @@en_iyi_verim@@ N·m) altındadır. Satıcının "durma torkuna yakın sürekli çalıştırmayın" uyarısı yalnız kısa toparlanma tepelerinde zorlanır.
-5. **Sigorta:** A noktasında iki motorun tepe akımı 5 A sigortanın altında kalır; iki motor aynı anda kilitlenirse durma akımı 2 × 2,4 = 4,8 A ile sınıra yaklaşır (ön listede de "ölç" notu var). Motor gelince teker elle tutulup akım ölçülmelidir.
-
-**Gerilim sürüşünde model.** Referans değerlerden teker milinde $K_t$ = @@Kt@@ N·m/A, $K_e$ = @@Ke@@ V·s/rad, $R$ = @@Ra@@ Ω çıkar [doğrulanamadı]. Sürücü gerilim kontrollü kullanılırsa zıt EMK motor başına $b$ ≈ @@b_emf@@ N·m·s/rad sönüm ekler ve açık çevrim kararsız kutup +@@p@@'den +@@p_gerilim@@ 1/s'ye iner (`model.gerilim_girisli_durum_uzay`).
 
 ## 5. İlaç kutusu yuvası kütle merkezi analizi
 
@@ -555,14 +506,10 @@ Aralığı tanımlı her fiziksel parametre, diğerleri nominalde tutularak aral
 
 | Girdi | Kimden | Neden gerekli / hangi sonucu değiştirir | Ne zaman |
 |---|---|---|---|
-| Batarya: ön liste 3S (3 × Orion 18650P) diyor; bizim ekibin seçimi ve BMS kesim gerilimi | Mete Özgen | Gerilim aralığı → motor $n_0$, $\tau_s$ ölçeklemesi (§4.5, §4.7); boş batarya gerilimi aday motorun emniyet payını belirler | 3. hafta (Mete'nin BOM'u) |
+| Batarya: ön liste 3S (3 × Orion 18650P) diyor; bizim ekibin seçimi ve BMS kesim gerilimi | Mete Özgen | Gerilim aralığı → motor $n_0$, $\tau_s$ ölçeklemesi (§4.5); boş batarya gerilimi motorun emniyet payını belirler | 3. hafta (Mete'nin BOM'u) |
 | Batarya kütlesi ve boyutu | Mete Özgen | KM ve $I_{yy}$ (§5); duyarlılık tablosunda @@sira_batarya@@. sırada (§6) | 3. hafta |
 | Yerleşim: kat yükseklikleri, bataryanın ve elektroniğin konumu, şasi malzemesi ve zarf ölçüleri | Mete Özgen | KM yüksekliği (§5.4); yere değme açısı (§5.6); pasif test için KM aksın üstünde olmalı | 3.–4. hafta |
-| Motor kararı: 530 RPM mı 333 RPM mi (§4.7 öneri); satıcının veri sayfası (oran, durma torku/akımı, varsa rotor ataleti) | Mete Özgen | Şu anki değerler rcdrone referansı [doğrulanamadı]; A/A'/B noktaları, enkoder, $J_m$ | 3. hafta |
-| Satın alınan 1000 RPM motorun değişim imkânı; değişim yoksa 1:3 kayış için mekanik tasarım (ayrı teker mili, rulman, kasnak) | Mete Özgen | §11.6; karar @@sa_karar_kucuk@@ | Hemen |
-| Satın alınan motorun ölçümü: teker turu başına sayım, boşta devir/akım, kilitlenme torku/akımı, kütle | Mete Özgen, Sefa Nurali Uçak | §11.5; değerler `motor_olcum` alanlarına | Hemen |
-| Motor tipi kararı (§10.11): bir adet 17HS4401 alınması, faz direnci/endüktansı ve pull-out ölçümü (12 V, @@V_min@@ V) | Mete Özgen, Sefa Nurali Uçak | Step motorun tork payı şu an [doğrulanamadı] geçici eğriye dayanıyor; karar eşiği §10.11 | Motor kararından önce |
-| Step seçilirse: çift milli motor bulunup bulunmadığı, 5 mm mil–teker bağlantısı, braket köşeleri, AS5600 mıknatısı ve montajı | Mete Özgen | §10.8 montaj seçenekleri; yerden pay yalnız @@st_kose_pay@@ mm | Motor kararıyla |
+| Motorun ölçümü: teker turu başına sayım, boşta devir/akım, kilitlenme torku/akımı, kütle | Mete Özgen, Sefa Nurali Uçak | §10; değerler `motor_olcum` alanlarına | Hemen |
 | Motor sürücüsü: sürekli/tepe akım, akım sınırı, enerjisizken serbest mi frenli mi | Mete Özgen | Tork sınırı; pasif testte serbest/kilitli teker durumu (§3.7) | 3.–4. hafta |
 | Ana hat sigortası: ön liste 5 A diyor | Mete Özgen | A noktasındaki tepe akım sigortanın altında; iki motor kilitlenmesi (4,8 A) sınırda, ölçülmeli | 4. hafta |
 | Teker: ön liste 65 mm diyor; teker kütlesi ve iz genişliği | Mete Özgen | Devir (∝ 1/r), çekiş sınırı, enkoder CPR (∝ r), sapma modeli | 3. hafta |
@@ -570,9 +517,9 @@ Aralığı tanımlı her fiziksel parametre, diğerleri nominalde tutularak aral
 | IR alıcı + şarj kontağı modülünün kütlesi, konumu (ön/arka) ve yüksekliği | Ömer Faruk Arslan | Trim açısı (şu an @@trim@@°), yere değme açısı (§5.6) | 3.–4. hafta |
 | İlaç kutusunun seçimi: ölçü ve kütle | Ekip | Yuva boyutu; kutu kütlesi duyarlılık tablosunda @@sira_kutu@@. sırada (§6) | 4. hafta öncesi |
 | Kameranın kutuyu hangi açıdan göreceği | Oytun Utkan Yeşilyurt | Üst yuva önerisinin doğrulanması (§5.5) | 5. hafta |
-| Eldiven → robot komut gecikmesi (sınıflandırma + kablosuz), ölçülmüş | Ousmane Dicko, Mohamad Al Nehlawi | İkizde @@ik_gec_komut@@ s tahmini; Ö2'nin 2 s tepki sınırı (§12.7) | 8. hafta öncesi |
-| IMU'nun gövdedeki yeri (aksa yükseklik) | Mete Özgen | İvme telafisi ve kestirim hatası (§12.4); aksa yakın olması önerilir | 4. hafta |
-| Satın alınan motorda rotor ataleti (serbest yavaşlama) ve dişli boşluğu ölçümü; pil iç direnci | Sefa Nurali Uçak, Mete Özgen | Motor kararını en çok değiştiren üç değer (§12.8, §12.9) | Hemen |
+| Eldiven → robot komut gecikmesi (sınıflandırma + kablosuz), ölçülmüş | Ousmane Dicko, Mohamad Al Nehlawi | İkizde @@ik_gec_komut@@ s tahmini; Ö2'nin 2 s tepki sınırı (§11.7) | 8. hafta öncesi |
+| IMU'nun gövdedeki yeri (aksa yükseklik) | Mete Özgen | İvme telafisi ve kestirim hatası (§11.4); aksa yakın olması önerilir | 4. hafta |
+| Motorda rotor ataleti (serbest yavaşlama) ve dişli boşluğu ölçümü; pil iç direnci | Sefa Nurali Uçak, Mete Özgen | Simülasyon sonucunu en çok değiştiren değerler (§11.8) | Hemen |
 | Telemetrideki eğim açısının işaret ve birim tanımı | Ousmane Dicko, Oytun Utkan Yeşilyurt | Bu modeldeki tanım (ileri eğim pozitif, derece) uygulamada da kullanılmalı [öneri] | 6. hafta |
 
 ## 8. Doğrulama
@@ -589,258 +536,36 @@ Testler `pytest` ile çalıştırılır. Bu belge üretilirken alınan sonuç:
 | Parametre değişince sonuçlar mantıklı değişiyor | Bütün kütleler ×2 → KM ve kutup aynı, torklar ×2; $g$ ×4 → kutup ×2; sabit pivot + noktasal kütle → $\sqrt{g/l}$; batarya yukarı → $l$ ve statik tork artar; $r$ büyür → devir ∝ 1/r, CPR ∝ r; süre yarıya → devir ×2; $t_r$ yarıya → dinamik pay ×4; SF → tork doğrusal; $J_m$, $b$ artar → kutup yavaşlar; kutu ağırlaşır → Δl artar; kayma δ → trim doğrusal | `test_duyarlilik.py` |
 | Şartname kısıtları | Pasif test: ±10°'den 5 s içinde dikleşmez; KM aksın altına inerse ihlal yakalanır; batarya ≤ 24 V | `test_simulasyon.py`, `test_parametreler.py` |
 | Parametre dosyasının bütünlüğü | Her parametrede birim/durum/kaynak var; fiziksel parametrelerin hepsi "tahmini"; hatalı dosya reddedilir | `test_parametreler.py` |
-| Satın alınan motor | Veri sayfası değerleri okunur; ölçüm girilince ölçülen değerler kullanılır; ek redüksiyon torku k·verim katına, enkoderi k katına çıkarır; teker küçülünce devir artar, çekiş ve enkoder hedefi ∝ r, el hesabı değişmez; PWM oranı boşta devirde 1; karar ölçütü | `test_satin_alinan.py` |
-| Step motor seçeneği | DC değerleri sürüm 0.2 ile aynı; ivme girişli kutup = tork modelindeki $X/U$ sıfırı, bağıl ivme girişli kutup = kilitli teker kutbu; $J_m$, $b$ ivme girişli modeli değiştirmez; $a(t)$ tam modelle tutarlı; eğri devirle artmaz, gerilimle düşmez; ölçüm girilince geçici eğri kullanılmaz; detent düşmeyi engellemez; birimler (`pint`) | `test_step.py` |
+| Kullanılan motor | Veri sayfası değerleri okunur; ölçüm girilince ölçülen değerler kullanılır; PWM oranı boşta devirde 1; sınama tutarlı | `test_satin_alinan.py` |
 | Dijital ikiz | Kısıtlar etkinken fizik çekirdeği §3 modeliyle aynı ivmeleri verir; serbest düşme açık çevrim simülasyonuyla örtüşür; fizik adımı yarıya inince sonuç değişmez; boşta devir ve kilitlenme akımı motor sabitleriyle tutarlı; kaymada sürtünme μN'de; enkoder boşluğu görür; sensör gürültüsü veri sayfasıyla tutarlı; Kalman sapmayı kestirir; kontrolcüler aynı arayüzü kullanır ve kazançlar dosyadan gelir; LQI kararlı; değerlendirici düşmeyi, kutuyu ve nedenleri doğru yazar; senaryolar tekrarlanabilir | `test_ikiz.py` |
 | Motor hesapları | Tutma torku doğrusal olmayan modelde $\ddot\theta = 0$ verir; tutma ≤ referans manevra ≤ el hesabı; uzun manevrada tepe tork → tutma torku; sınır motor eğrisi noktalara teğet | `test_motor.py` |
 
 ## 9. Sınırlamalar ve sonraki adımlar
 
-**Sınırlamalar.** Bütün fiziksel değerler tahminidir. §3–§4'te motor elektrik dinamiği, teker kayması, zemin eğimi ve esnek yapı modellenmedi; ilk ikisi §12'deki dijital ikizde vardır. Referans manevralar kontrolcü değildir; gerçek kontrolcünün tepe torku başlangıçta daha yüksek olabilir. Emniyet katsayısı bunun için konmuştur. Kutu yuvada rijit kabul edildi (kayma ayrıca incelendi).
+**Sınırlamalar.** Bütün fiziksel değerler tahminidir. §3–§4'te motor elektrik dinamiği, teker kayması, zemin eğimi ve esnek yapı modellenmedi; ilk ikisi §11'deki dijital ikizde vardır. Referans manevralar kontrolcü değildir; gerçek kontrolcünün tepe torku başlangıçta daha yüksek olabilir. Emniyet katsayısı bunun için konmuştur. Kutu yuvada rijit kabul edildi (kayma ayrıca incelendi).
 
 **Sonraki adımlar.**
 
 1. **4. hafta (Mete ile):** Şasi ve motorlar takılınca bileşenleri tartıp `parametreler.toml`'u güncellemek, belgeyi yeniden üretmek. Pasif kararlılık ön testinde düşme süresini (öngörü @@t_hepsi_min@@–@@t_hepsi_max@@ s) video ve kronometreyle ölçmek. IMU'yu şasiye monte etmek.
-2. **Motor gelince:** Serbest yavaşlama deneyiyle $J_m$ ve $b$'yi tanılamak; durma torkunu, durma akımını ve boşta devri batarya geriliminde ölçüp rcdrone referans değerlerinin ([doğrulanamadı]) yerine koymak.
+2. **Motor gelince:** Serbest yavaşlama deneyiyle $J_m$ ve $b$'yi tanılamak; durma torkunu, durma akımını ve boşta devri batarya geriliminde ölçüp veri sayfası değerlerinin ([doğrulanamadı]) yerine koymak.
 3. **5. hafta:** Kalman veya tamamlayıcı filtre. Enkoder bağıl açı düzeltmesi $x = r(\varphi_\text{enk} + \theta)$ ve trim kalibrasyonu da buraya eklenecek.
-4. **6. hafta:** Kontrol yöntemi seçimi (PID, LQR veya MPC). Bu belgedeki $(A, B, C, D)$, $G_\theta$, $G_x$ ve $(A_d, B_d)$ doğrudan kullanılır. Tork doyumu çekiş sınırına göre ayarlanır. Step motor seçilirse giriş ivme olur (§10.3) ve doyum yerine ivme ve devir sınırı kullanılır (§10.5).
-5. **Motor tipi kararı:** Bir adet 17HS4401 ile §10.10'daki ölçüm; karar eşiği §10.11.
-6. **Satın alınan motor:** §11.5'teki ölçüm (ek olarak rotor ataleti ve dişli boşluğu), ardından §12.8'deki kararın ölçümle yeniden üretilmesi.
-7. **Dijital ikiz:** kestirici ve kontrolcünün ESP32'ye taşınması, 3D simülasyon önerisi (§12.10).
+4. **6. hafta:** Kontrol yöntemi seçimi (PID, LQR veya MPC). Bu belgedeki $(A, B, C, D)$, $G_\theta$, $G_x$ ve $(A_d, B_d)$ doğrudan kullanılır. Tork doyumu çekiş sınırına göre ayarlanır.
+5. **Motor:** §10'daki değerlerin ölçümle (ek olarak rotor ataleti ve dişli boşluğu) güncellenmesi ve simülasyonun yeniden üretilmesi.
+6. **Dijital ikiz:** kestirici ve kontrolcünün ESP32'ye taşınması, 3D simülasyon önerisi (§11.9).
 
-## 10. Step motor seçeneği ve DC ile karşılaştırma
+## 10. Kullanılan motor: JGB37-520 12 V 1000 RPM
 
-> **Durum (6 Kasım 2026).** Ekip 2 adet DRV8825 ve 2 adet AS5600 aldı, motor henüz alınmamıştı. *Güncelleme: ekip sonra 2 adet JGB37-520 12 V 1000 RPM DC motor aldı; değerlendirme §11'de.* Karar DC (JGB37-520 333 RPM + BTS7960) ile step motor (Nema 17 17HS4401 + DRV8825) arasındadır. Motor tipi parametre oldu (`tahrik.tip`); §1–§9'daki DC sonuçları sayısal olarak değişmedi. **17HS4401'in kendi pull-out eğrisi bulunamadı.** Bu bölümdeki tork payları, kardeş motorlardan türetilen geçici eğriye dayanır ve **[doğrulanamadı]** sayılır. Kesin karar, bir motorla yapılacak ölçüme bağlıdır (§10.10). Eğrinin durumu: @@st_egri_durumu@@.
+> **Durum (@@tarih@@).** Ekip 2 adet JGB37-520 12 V 1000 RPM, Hall enkoderli motor aldı (direnc.net). Değerlerin kaynağı: @@sa_veri@@. El hesabına göre motor robotu dengeleyebilir, ama boş pilde 2 kat emniyet payını sağlamaz ve enkoder çözünürlüğü hedefin altında kalır. Kapalı çevrim simülasyonunda (§11) final testlerini geçiyor.
 
-### 10.1 Motor verileri
+### 10.1 Veriler
 
-"17HS4401" adı tek bir ürünü göstermiyor; satışta en az iki farklı sargı var. robo90'ın verdiği değerler (1,5 A, 1,8 Ω, 300 g, 38 mm) samm sayfasıyla eşleşiyor; eksikleri samm'dan tamamlandı, ama aynı ürün oldukları doğrulanamadı. MotionKing kataloğunun 17HS4401 satırı ise 1,7 A ve 1,5 Ω'dur. Bütün değerler [doğrulanamadı]. Motor gelince faz direnci ve endüktansı ölçülerek hangi sargının geldiği anlaşılır. Tork alt sınırı iki sargıyı da kapsar.
-
-@@tablo_st_sargi@@
-
-Redüktör yoktur, teker doğrudan mile bağlanır. Bu yüzden rotor ataleti teker miline olduğu gibi yansır ($N = 1$, $J_m$ = @@st_Jm@@ g·cm²). DC motorda bu değer bilinmiyordu ve $N^2$ ile büyüyordu (§3.8, §4.3).
-
-### 10.2 Geçici pull-out eğrisi
-
-Türkçe, İngilizce ve Çince kaynaklarda, üretici ve satıcı sayfalarında ve forum ölçümlerinde 17HS4401 için pull-out eğrisi bulunamadı; 12 V eğrisi bu sınıftaki hiçbir motor için çıkmadı. En yakın veri, aynı sınıftan iki kardeş motorun 24 V eğrisidir (PDF'teki şekilden okundu, hata ±0,5 N·cm):
-
-@@tablo_st_kardes@@
-
-Geçici eğri bu verilerden şu kuralla türetildi [öneri]:
-
-1. Sürücü, $I$ tepe akımını ancak yeterli gerilim payı varsa basabilir. Payın bittiği devir $n_b$, zıt EMK, direnç düşümü ve endüktans geriliminden çıkar:
-
-   $$
-   \left(K_t\,\omega_b + I(R + R_s)\right)^2 + \left(50\,\omega_b L I\right)^2 = V^2,\qquad K_t = \frac{T_\text{tutma}}{\sqrt{2}\,I_\text{anma}},\qquad n_b = \frac{60\,\omega_b}{2\pi}
-   $$
-
-   Burada 50, 1,8°'lik motorun kutup çifti sayısı, $R_s$ DRV8825'in iç direncidir (üst + alt FET, @@st_Rds@@ Ω).
-
-2. Kardeş eğriler $n/n_b$ eksenine taşınınca aynı biçime oturur (Şekil 10): ikisi de $n_b$'de %@@st_kayip_nb@@ tork kaybeder, biri diğerinin biçimini en çok %@@st_capraz@@ hatayla öngörür.
-
-3. 17HS4401 için tork şöyle alındı: $h$, kardeş motorun torku bölü tutma torkudur.
-
-   $$
-   T(n;\,V, I) = K_t\, I\; h\!\left(\frac{n}{n_b(V, I)}\right)
-   $$
-
-   Alt sınır iki sargının ve iki kardeşin en kötüsü, üst sınır en iyisidir. Bu eğri ölçülünce parametre dosyasındaki `step_egri.olcum` alanları doldurulur ve onun yerine ölçüm kullanılır.
-
-**DRV8825 bu ayarda etiket torkunu vermez.** Sürücünün akım limiti faz başına *tepe* değerdir; etiketteki tutma torku ise iki fazda anma akımı içindir (bu satıcı sayfalarında yazmıyor, yaygın tanım kabul edildi). Kardeş eğriler bunu destekliyor: 1,69 A *etkin* akımda (DM542T tablosunda 2,37 A tepe) düşük hız torku etiket torkuna yakındır. Bu yüzden @@st_I@@ A limitte faz başına etkin akım @@st_I_etkin@@ A olur ve 1,5 A'lik sargı etiket torkunun %@@st_I_tam@@'ini verir: @@st_T_etiket@@ N·cm yerine @@st_T_a@@ N·cm (1,7 A'lik sargıda @@st_T_b@@ N·cm).
-
-![Şekil 10](sekiller/sekil_10_step_kardes.png)
-
-*Şekil 10: Solda kardeş motorların yayımlanmış 24 V eğrileri; bunlar 17HS4401'in eğrisi değildir. Sağda aynı eğriler gerilim payı devrine göre normalleştirilmiş hâlde; gri alan geçici eğrinin alt–üst sınırıdır.*
-
-Motor başına geçici pull-out torku, @@st_I@@ A limit:
-
-@@tablo_st_egri@@
-
-Payın bittiği devir $n_b$: 1,5 A'lik sargıda 12 V'ta @@st_nb_a_12@@, @@V_min@@ V'ta @@st_nb_a_9@@ dev/dk; 1,7 A'lik sargıda 12 V'ta @@st_nb_b_12@@, @@V_min@@ V'ta @@st_nb_b_9@@ dev/dk.
-
-**Bu eğrinin sınırları.** Biçim kuralı yalnız iki motorla ve yalnız 24 V'ta sınandı. 24 V'tan 12 V'a ölçekleme hiçbir veriyle doğrulanmadı; kardeş eğrilerde kullanılan sürücü de DRV8825 değildir. Ayrıca iki başka eğride (17HS16-2004S1 yarım adım, JK42HS40-1004AC tam adım) düşük hızda rezonans çukuru vardır ve tork yaklaşık @@st_rezonans@@ katına iner. 1/16 mikro adımda bu çukurun daha küçük olması beklenir, ama ölçülmedi. Bu yüzden tablolarda ayrı bir kötü durum sütunu olarak verildi.
-
-### 10.3 Step motorlu model: giriş teker ivmesi
-
-Pull-out sınırı aşılmadığı sürece step motor konum kaynağı gibi davranır. Tork artık seçilen giriş değil, hareketin sonucudur. Tork, iki hareket denkleminden elenince (§4.3'teki düz çıkış denklemi) şu kalır:
-
-$$
-c_1\,\ddot x + c_2\,\ddot\theta = m_b g l\,\theta,\qquad c_1 = M_x r + a_{12} = @@st_c1@@\ \text{kg·m},\qquad c_2 = a_{12} r + a_{22} = @@st_c2@@\ \text{kg·m²}
-$$
-
-$J_m$ ve $b$ bu katsayılarda sadeleşir. **Yani hareket denklemi bilinmeyen motor parametrelerine bağlı değildir;** bu parametreler yalnız motordan istenen torku değiştirir (test: `test_ivme_girisli_model_bilinmeyen_motora_bagli_degil`). Giriş $a = \ddot x$ [m/s²], durum $[x,\ \dot x,\ \theta,\ \dot\theta]^\mathsf{T}$, $C = I_4$, $D = 0$:
-
-$$
-A_a = \begin{bmatrix} 0&1&0&0\\0&0&0&0\\0&0&0&1\\0&0&m_b g l/c_2&0\end{bmatrix} = @@st_Aa@@,\qquad
-B_a = \begin{bmatrix}0\\1\\0\\-c_1/c_2\end{bmatrix} = @@st_Ba@@
-$$
-
-$$
-\frac{\Theta(s)}{A(s)} = \frac{-@@st_K_a@@}{s^2 - @@st_z2@@} = \frac{-@@st_K_a@@}{(s - @@st_z_m@@)(s + @@st_z_m@@)},\qquad \frac{X(s)}{A(s)} = \frac{1}{s^2}
-$$
-
-**Açık çevrim kutbu** seçilen giriş tanımına göre değişir, ama sağ yarı düzlemde kalır:
-
-| Girişi sıfır tutmak ne demek | Kararsız kutup [1/s] |
-|---|---:|
-| Teker merkezi ivmesiz, $a = 0$ (DC modeldeki $X/U$ sıfırıyla aynı) | +@@st_z@@ (zaman sabiti @@st_zaman@@ ms) |
-| Motor enerjili ve adım atmıyor, $\alpha = 0$: robot tek parça yuvarlanır (kilitli teker kutbu) | +@@st_pk@@ |
-| Karşılaştırma: tork girişi, mil serbest (aynı kütlede) | +@@st_pu@@ |
-
-**Sürücünün gerçek girişi.** Step sürücü, milin *gövdeye göre* dönüşünü komutlar: $\alpha = \ddot x/r - \ddot\theta$. Bu girişle $A_\alpha = @@st_Aal@@$, $B_\alpha = @@st_Bal@@$ olur (`model.bagil_ivme_girisli_durum_uzay`; $J_k = c_2 + c_1 r = @@st_Jk@@$ kg·m²). Pratikte kontrolcü $\dot x_k$ hızını üretir ve jiroskoptan gelen $\dot\theta$ ile adım frekansına çevrilir ($\mu$: mikro adım çarpanı):
-
-$$
-f_\text{step} = \frac{200\,\mu}{2\pi}\left(\frac{\dot x_k}{r} - \dot\theta\right)
-$$
-
-Sapma için $\ddot\psi = (a_R - a_L)/d$ olur, yani girişi fark ivmesi olan bir çift integratördür.
-
-**±10° toparlanma.** §4.3'teki referans manevra aynı kaldı; giriş $a(t)$ doğrusal olmayan denklemden cebirsel olarak bulundu. Bu $a(t)$ doğrusal olmayan modele uygulanınca $\theta(t)$ referansı izler (en büyük fark @@st_ileri_hata@@°). Tepe ivme @@st_a_tepe@@ m/s², tepe motor devri @@st_n_tepe@@ dev/dk, motor başına tepe tork @@st_tau_tepe@@ N·cm'dir; aks @@st_x_f@@ cm ilerler. Motor devri $\dot x/r - \dot\theta$ olduğu için gövdenin dönüşünü de içerir.
-
-![Şekil 11](sekiller/sekil_11_step_toparlanma.png)
-
-*Şekil 11: İvme girişli ±10° toparlanma, T = @@st_T_ref@@ s (+10° gösterildi; kontrolcü değildir). Üstte eğim ve giriş; altta girişin sonucu olan devir ve tork. Bu devir ve tork §10.5'te pull-out eğrisiyle karşılaştırılır.*
-
-### 10.4 Motor kütlesinin etkisi
-
-Değerler parametre dosyasından hesaplandı. Motor başına kütle 150 g'dan 300 g'a çıkar; elektronik kütlesi değiştirilmedi (BTS7960'tan DRV8825'e geçiş biraz hafifletir, hesaba katılmadı).
-
-@@tablo_st_kutle@@
-
-Motorlar aks üstünde olduğu için (z = 0) $m_b l$ çarpımı değişmez. Bu yüzden statik tork ve el hesabı aynı kalır, KM ise @@st_l_dc@@ mm'den @@st_l@@ mm'ye iner. Toplam kütle arttığı için çekiş sınırı da artar (motor başına @@st_cekis_motor@@ N·cm). Pasif test öngörüsü pek değişmez. KM aksın üstünde kaldığı için şartname §4.1 etkilenmez.
-
-### 10.5 Adım kaçırma kontrolü
-
-Pay, pull-out torkunun motordan istenen torka oranıdır; manevra boyunca en küçük değer alındı. Devir, milin gövdeye göre devridir. Torklar motor başınadır.
-
-@@tablo_st_pay@@
-
-![Şekil 12](sekiller/sekil_12_step_cekme.png)
-
-*Şekil 12: Geçici pull-out eğrisi (gri: alt–üst sınır, kesikli: alt sınır × rezonans düşümü) ile motordan istenen tork-devir yolları. Noktalar §4.5'teki gereksinimlerin step motorlu kütleyle yeniden hesaplanmış hâlidir. Kardeş verisinin bittiği devirde çizim durur; ötesi bilinmiyor. Bu eğri ölçüm değildir.*
-
-**Yorum:**
-
-- **Referans manevraların hepsi rahat.** Boş bataryada alt sınırda en küçük pay @@st_pay_man_min@@, rezonans düşümüyle @@st_pay_man_rez@@'tür. Bu manevralarda adım kaçması öngörülmüyor.
-- **El hesabı daha zorlayıcıdır.** İki kat emniyetli A noktası boş bataryada @@st_pay_A_alt@@–@@st_pay_A_ust@@ payla geçer; ama rezonans çukuruna denk gelirse @@st_pay_A_rez@@'e düşer. Katsayısız el hesabı (A₀) rezonansla da geçer. Sağlanan emniyet katsayısı @@st_sf_alt@@–@@st_sf_ust@@, rezonansla @@st_sf_rez@@'dir. DC 333 RPM aynı ölçüde @@st_sf_dc@@ verir.
-- **Bu devirlerde sınırı çoğunlukla zemin koyar.** Alt eğri @@st_nA@@ dev/dk'da çekiş sınırının @@st_pay_A2_alt@@ katıdır. Yani rezonans yoksa teker, adım kaçmadan önce kayar.
-- **Boş batarya bu devirlerde az etkilidir, yüksek hızı keser.** Gereken devirler $n_b$'nin altındadır. İki kat emniyetli tork (@@st_tA@@ N·cm) 12 V'ta @@st_n_sf12@@, @@V_min@@ V'ta @@st_n_sf@@ dev/dk'ya kadar alınır; katsayısız tork (@@st_tA0@@ N·cm) 12 V'ta @@st_n_a012@@, @@V_min@@ V'ta @@st_n_a0@@ dev/dk'ya kadar.
-
-**Yazılım sınırları [öneri].** Adım kaçırmak robotu düşürdüğü için komut üzerinde sınır gerekir: devir ≤ @@st_n_sf@@ dev/dk (@@st_v_sf@@ m/s) ve ivme ≤ @@st_a_tavan@@ m/s² (alt eğrideki torkun 2 kat emniyetli karşılığı; çekiş sınırı @@st_mug@@ m/s²). Ölçüm gelince bu değerler güncellenecektir.
-
-**Konum kaynağı varsayımının sınırı.** Rotor komuta rijit bağlı değildir, manyetik bir yay üstünde durur. Yük ataleti rotor ataletinin yaklaşık @@st_J_orani@@ katıdır ve bu sistemin doğal frekansı yaklaşık @@st_f_burulma@@ Hz çıkar (tam adımda ≈ @@st_n_burulma@@ dev/dk). İvme girişli model bu frekansın altında geçerlidir. Sönümü düşük olabileceği için kontrol bant genişliği bundan uzak tutulmalıdır [öneri]. Bu mod ölçülmedi.
-
-### 10.6 Adım frekansı ve ESP32
-
-@@tablo_st_mikro@@
-
-**Mikro adım önerisi: @@st_mikro@@ [öneri].** @@st_cpr@@ adım/teker devri, §4.6'daki hız çözünürlüğü hedefini karşılar. 1/4 ve altı karşılamaz. 1/32'nin ek bir hesap kazancı yoktur.
-
-**ESP32 üretebilir mi? Evet.** Yazılımda sınırlanan @@st_n_sf@@ dev/dk'da @@st_mikro@@ ile en çok @@st_f_sf@@ kHz gerekir. DRV8825 sınırı @@st_f_max@@ kHz'dir (STEP darbesi en az 1,9 µs). FastAccelStepper kütüphanesi ESP32'de MCPWM/PCNT veya RMT birimleriyle 200 kHz'e kadar adım üretir.
-
-**FastAccelStepper uygun mu? Uygun görünüyor, üç noktaya dikkatle.** Bunların hiçbiri henüz donanımda denenmedi.
-
-1. `moveByAcceleration()` ve `applySpeedAcceleration()` hareket sırasında ivme ve hız değiştirir. Bu, ivme girişli modele uyar.
-2. Komutlar bir kuyruktan geçer. Varsayılan ileri planlama 20 ms'dir ve kütüphane açıklaması 8 ms'yi ideal sayar (ayar yalnız motor dururken değişir). @@f_kontrol@@ Hz döngüyle toplam gecikme @@st_gecikme@@ ms olur, varsayılanda @@st_gecikme_var@@ ms. Bunun kararsız kutupla çarpımı @@st_pt@@ (varsayılanda @@st_pt_var@@) çıkar. Bu çarpım küçük olmalıdır; bu yüzden @@st_plan@@ ms önerilir [öneri].
-3. `getCurrentPosition()` darbeleri önden gider, yani kuyruğa alınmış adımları da sayar. AS5600 karşılaştırmasında bu fark düzeltilmelidir.
-
-### 10.7 DRV8825 akım ayarı, ısınma, pil süresi ve sigorta
-
-**Ayar.** Akım limiti = 2 × VREF (0,100 Ω algılama direnci), yani @@st_I@@ A için VREF = @@st_vref@@ V. Klon kartta direncin değeri okunmalıdır. TI, VREF 1 V'un altında doğruluğun düştüğünü belirtir; bu yüzden ayardan sonra faz akımı ölçülmelidir: tam adım kipinde faz başına ≈ @@st_I_etkin@@ A beklenir.
-
-@@tablo_st_akim@@
-
-Tork sütunu iki sargıyı da kapsar; kayıp, pil ve ısınma sütunları 1,5 A'lik sargı içindir. Pil akımı @@st_P_l@@ W lojik gücü de içerir (tahmini). Kayıplar anma direnci ve @@st_Rds@@ Ω sürücü direnciyle hesaplandı, sıcakken biraz artar. @@st_I@@ A'nın altında tork payı hızla erir, bu yüzden daha düşük bir ayar önerilmedi.
-
-**Isınma.** Sürücü başına @@st_P_s@@ W kayıp, TI'ın kart varsayımıyla (@@st_r_th@@ °C/W) yaklaşık @@st_dT_s@@ °C artış verir. Küçük kartta daha kötüdür ve Pololu da soğutmasız üst sınırı ≈ 1,5 A verir. Yani bu ayar sınırdadır ve akım sürekli aktığı için küçük bir soğutucu ve hava yolu önerilir [öneri]. Isıl kapanma en az @@st_tsd@@ °C'dedir. Motor yaklaşık @@st_dT_m@@ °C ısınır (katalogdaki 80 °C sınırına göre kaba hesap): metal brakete bağlanmalı, kutu ve pil motora değmemelidir [öneri]. @@st_I2@@ A seçeneği torku @@st_I_oran@@ katına çıkarır, ama soğutucu + fan ister, motor ≈ @@st_dT_m2@@ °C ısınır ve pil süresi @@st_h2@@ saate iner. Yalnız ölçüm düşük çıkarsa düşünülmelidir.
-
-**Dururken akım.** Step motor dururken de tam akım çeker; dengede motorlar kapatılamaz. Bu, DC ile en büyük farktır:
-
-@@tablo_st_guc@@
-
-DC'nin dengedeki akımı boşta akımdan alındı ve ölçülmedi. Pil süreleri nominal enerjiden hesaplandı; kesim gerilimi ve yaşlanma payı yoktur.
-
-**Sigorta ve besleme.** 5 A sigorta step motor için yeterlidir: en kötü durumda pil akımı @@st_I_bat_max@@ A'dir ve akım sürücüde sınırlı olduğu için kilitlenmede artmaz. DRV8825 en az @@st_V_min_s@@ V ister; boş bataryada @@st_V_pay@@ V pay kalır. Gerilim bu değerin altına düşerse sürücü kapanır ve robot düşer, bu yüzden Mete'nin BMS kesim gerilimi önemlidir. Pololu, motor beslemesine en az 47 µF elektrolitik kondansatör önerir.
-
-### 10.8 Enkoder yerine adım sayımı ve AS5600
-
-@@tablo_st_coz@@
-
-**Adım sayımı.** @@st_cpr@@ adım, @@cpr_min@@ sayım hedefini karşılar ve DC enkoderinden (@@st_dc_cpr@@) daha incedir. Hız kestirmeye de gerek kalmaz, çünkü hız komutun kendisidir. Ama bu sayım gerçek konum değildir: rotor yük altında komutun gerisinde kalır (dengede ≈ @@st_lag_t@@°, A torkunda ≈ @@st_lag_A@@° = @@st_lag_A_mm@@ mm). Asıl sorun, adım kaçarsa sayımın bunu bilmemesidir: konum ve sapma kestirimi sessizce bozulur. §4.6'daki bağıl açı düzeltmesi $x = r(\varphi + \theta)$ burada da geçerlidir.
-
-**AS5600 adım kaçırmayı yakalar mı? Evet.** Adım kaybı 4 tam adım demektir: @@st_kayip_der@@° = @@st_kayip_lsb@@ sayım. Sensörün çözünürlüğü @@st_as_lsb@@°'dir. Komut ile ölçülen açı arasındaki fark @@st_esik_der@@°'yi (@@st_esik_lsb@@ sayım) aşarsa kayıp sayılabilir [öneri]; normal yük gecikmesi bir tam adımın altındadır. Sensör gecikmesi @@st_as_gec@@ ms'de (SF = 10) @@st_n_o1@@ dev/dk'daki açı farkı @@st_as_gec_der@@°'dir, yani eşiğin çok altındadır. Sensör gövdeye göre açıyı ölçtüğü için step komutuyla aynı referanstadır. Kayıp yakalanınca sayaç düzeltilir, ama robot bu sırada zaten devriliyor olabilir (zaman sabiti @@st_zaman@@ ms). Yani AS5600 kaybı önlemez; kestirimi korur, güvenli duruşu tetikler ve §10.10'daki ölçümde adım kaçtığı anı gösterir.
-
-**Bağlantı.** AS5600'ün I²C adresi 0x36 ve sabittir; iki sensör aynı hatta olamaz. ESP32'nin iki donanım I²C birimi vardır: her sensör ayrı hatta bağlanır, MPU6050 (adres farklı) bunlardan biriyle paylaşılabilir [öneri]. 400 kHz'te bir okuma yaklaşık 0,11 ms sürer, yani @@f_kontrol@@ Hz döngüde sorun olmaz.
-
-**Montaj.** AS5600, mil ekseninde duran diyametral mıknatıs ister: Ø6 mm, hava aralığı 0,5–3 mm, eksen kayması en çok 0,25 mm. Listedeki motor tek millidir ve ön mil tekere gider. Seçenekler:
-
-| Seçenek | Nasıl | Artı / eksi |
-|---|---|---|
-| **1. Çift milli motor, arka mil [öneri]** | Mıknatıs arka mile, sensör motorun arkasına, gövde içinde bir plakaya | Korunaklı ve temiz. Motor henüz alınmadığı için mümkün; Türkiye'de stoğu ve bu sargıyla bulunup bulunmadığı doğrulanmadı |
-| 2. Ön mil ucu, tekerin dış yüzü | Mıknatıs mil ucuna ya da göbeğe, sensör tekerin üstünden dolanan bir kolla gövdeye | Tek milli motorla olur. Kol dışarıda ve darbeye açık; iz genişliğini artırır; yere değme açısı (§5.6) ve kolun rijitliği kontrol edilmeli |
-| 3. Arka kapağı delmek | - | Önerilmez: motoru bozma riski, talaş |
-
-Motorun kaçak manyetik alanı sensöre yakındır. ams homojen dış alanın bastırıldığını belirtir, ama motor alanı homojen olmayabilir; ilk iş AGC ve MD bitlerini okuyup motor akımı açıkken açının kaymadığını doğrulamaktır [öneri]. AS5600 modüllerinin mıknatısla gelip gelmediği de kontrol edilmelidir.
-
-### 10.9 Pasif kararlılık testi: detent düşmeyi engeller mi?
-
-**Hayır.** Detent, milin gövdeye göre dönmesine karşı koyar, zemine karşı değil. Mil tamamen kilitli olsa bile robot tek parça olarak teker üstünde yuvarlanır ve KM aksın üstünde olduğu için düşer (§3.3, kilitli teker denklemi). Detent en kötü durum olarak sürekli sürtünme sayıldı (gerçekte konuma bağlıdır, ortalaması sıfırdır, yani daha az etkilidir):
-
-@@tablo_st_detent@@
-
-Robot @@st_t_min@@–@@st_t_max@@ s içinde yere değer, yani 5 s sınırının çok altında. Detent (toplam @@st_T_d_top@@ N·cm) düşmeyi yalnız biraz yavaşlatır. Dik kalması için zeminden gelen yuvarlanma direncinin @@st_statik@@ N·cm'lik gravite momentini dengelemesi gerekirdi; bu da yuvarlanma direnci katsayısının yaklaşık @@st_crr@@ olması demektir. Sert zeminde kauçuk teker için bu katsayı bunun çok altındadır. Sonuç: **step motorla da pasif test tasarım gereği geçilir**. Yine de 4. haftadaki gibi kronometre ve videoyla ölçülmelidir. Sürücü enerjisizken zıt EMK'nın sürücü diyotları üstünden frenleme yapıp yapmadığı da böylece görülür [öneri].
-
-### 10.10 Ölçüm planı
-
-Bir motor ve bir DRV8825 yeter [öneri]:
-
-1. **Kimlik:** Faz direnci (multimetre, kablo direnci çıkarılarak), 1 kHz'de endüktans (LCR metre), kütle, gövde boyu, mil çapı ve biçimi. Sonuca göre `step_adayi.sargi` seçilir.
-2. **Akım ayarı:** VREF = @@st_vref@@ V, tam adım kipinde faz başına ≈ @@st_I_etkin@@ A doğrulanır.
-3. **Pull-out eğrisi:** Ayarlı güç kaynağından 12,0 V ve @@V_min@@ V (motor girişinde ölçülür), @@st_mikro@@ mikro adım. Devirler 30, 60, 90, 105, 120, 150, 180, 210, 250, 300 dev/dk. Mile makara takılır, ip ve iki el dinamometresiyle frenlenir: $T = (F_1 - F_2)\,r_\text{makara}$. Yük yavaşça artırılır; adım kaçmadan önceki son değer yazılır. Her nokta 3 tekrar. Adım kaçırma AS5600 ile (fark > @@st_esik_der@@°) ya da milin işaretiyle yakalanır. Motor ısınırken de bir tekrar yapılır.
-4. **Rezonans:** 30–150 dev/dk aralığında 5 dev/dk adımla çukur aranır. Çukur varsa karar eşiği en kötü noktaya uygulanır.
-5. **Detent torku:** Enerjisiz motorda mile bilinen uzunlukta kol takılır, dönmeye başladığı kuvvet okunur.
-6. **Isınma:** @@st_I@@ A'de 30 dakika, motor ve sürücü sıcaklığı.
-7. **Sonuç:** `step_egri.olcum` alanları doldurulur, durum "ölçülmüş" yapılır, `python -m denge` ile bu bölüm ölçümle yeniden üretilir.
-
-### 10.11 Karşılaştırma ve öneri
-
-Step motor sütunundaki tork ve hız değerleri geçici eğriye dayanır. Fiyatlar 5 Kasım 2026 tarihli satıcı sayfalarındandır ve [doğrulanamadı] sayılır. İki motorun veri sayfası değerleri de ölçülmedi.
-
-@@tablo_st_karsilastirma@@
-
-**Öneri [öneri]: önce bir adet 17HS4401 alıp ölçmek. Ölçüm geçerse step + AS5600; geçmezse DC 333 RPM.** Şu anda motor alınmadığı için bu ölçüm yaklaşık @@st_motor_tl@@ TL'ye kararı netleştirir.
-
-**Step motor neden önde?** Rezonans çukuru yoksa hesapta tork payı DC'den az değildir (@@st_sf_alt@@–@@st_sf_ust@@, DC: @@st_sf_dc@@; çukur varsa @@st_sf_rez@@). Yaklaşık @@st_c_fark@@ TL daha ucuzdur, çünkü sürücüler alındı. Redüktör boşluğu ve ölü bölge yoktur; DC'de bilinmeyen $J_m$ ve $b$ burada hareket modelini etkilemez. Küçük ve hassas hareketlerde (istasyona yanaşma) adım konumu avantajdır.
-
-**Neden şartlı?** Üç şey ölçülmeden iddia edilemez: 12 V eğrisi (hiçbir kaynakta yok), rezonans çukuru ve ≈ @@st_f_burulma@@ Hz modu. Ayrıca adım kaçırmanın bedeli DC'deki aşırı yükten büyüktür: DC yavaşlar, step motor senkron kaybedip robotu düşürür. Final 4 bağımsız tekrar istediği için bu risk ciddidir.
-
-**Step motorun bedeli:** +@@st_dm@@ kg, pil süresi ≈ @@st_h_dc@@ yerine @@st_h@@ saat (testler için yine de yeterli görünüyor), sürekli ısınma, AS5600 montajı, IMU'ya gelen adım titreşimi (5. hafta filtresinde ölçülecek) ve 5 mm mil–teker bağlantısı. Teker başına radyal yük ≈ @@st_radyal@@ N, benzer motorda sınır @@st_radyal_sinir@@ N'dur [doğrulanamadı]. Motor köşesi aksa @@st_kose@@ mm uzaklıkta, teker yarıçapı @@st_r@@ mm: yerden yalnız @@st_kose_pay@@ mm pay kalır, bu yüzden braket köşeleri motor köşesini aşmamalıdır.
-
-**Karar eşiği** (motor başına, @@V_min@@ V, @@st_I@@ A limit, 30–150 dev/dk aralığındaki en kötü nokta):
-
-| Ölçülen pull-out torku | Karar |
-|---|---|
-| ≥ @@st_esik_gecer@@ N·cm | Step + AS5600 |
-| @@st_esik_sinir@@–@@st_esik_gecer@@ N·cm | @@st_I2@@ A ve soğutmayla tekrar ölç. ≥ @@st_esik_gecer@@ N·cm olursa step, pil süresi @@st_h2@@ saat |
-| < @@st_esik_sinir@@ N·cm | DC 333 RPM (§4.7) |
-
-Step seçilirse 6. haftanın "motor ölü bölgesi telafisi" görevi kalkar, yerine adım üreteci, ivme ve devir sınırı ve adım kaybı yakalama gelir.
-
-## 11. Satın alınan motor: JGB37-520 12 V 1000 RPM
-
-> **Durum (@@tarih@@).** Ekip 2 adet JGB37-520 12 V 1000 RPM, Hall enkoderli motor aldı (direnc.net). Önerimiz 333 RPM'ydi (§4.7). Değerlerin kaynağı: @@sa_veri@@. **Karar: @@sa_karar@@.** Motor robotu dengeleyebilir, ama boş pilde önerilen 2 kat emniyet payını sağlamaz ve enkoder çözünürlüğü hedefin altında kalır. Değişim mümkünse 333 RPM; değilse motor ile teker arasına 1:3 kayış önerilir (§11.6).
->
-> **Güncelleme: §12.8.** Kapalı çevrim simülasyonunda 1000 RPM motor final testlerini geçiyor ve 333 RPM daha fazla pay sağlamıyor; bu yüzden aşağıdaki değişim önerisi askıya alındı. Bu bölüm el hesabına dayanan ilk sınama olarak duruyor.
-
-### 11.1 Veriler
-
-Ürün sayfası yalnız "12 V, 1000 RPM" veriyor; diğer alanlar satıcının bütün JGB37-520 sayfalarında aynı olan genel metindir ("21KG", 0,08–0,15 A). Asıl değerler satıcının sayfada bağladığı veri sayfasındaki 12 V tablosundan alındı; rcdrone referans tablosu aynı oranı ve torku veriyor. Hepsi [doğrulanamadı].
+Ürün sayfası yalnız "12 V, 1000 RPM" veriyor; diğer alanlar satıcının bütün JGB37-520 sayfalarında aynı olan genel metindir ("21KG", 0,08–0,15 A). Asıl değerler satıcının sayfada bağladığı veri sayfasındaki 12 V tablosundan alındı. Hepsi [doğrulanamadı].
 
 @@tablo_sa_veri@@
 
-### 11.2 Mevcut gereksinime karşı sınama
+### 10.2 Gereksinime karşı sınama
 
-`python -m denge.motor --satin-alinan --yan-yana` ile, §4'teki gereksinimlere karşı ($J_m$ = 0), boş ve dolu pilde. 530 ve 333 RPM aynı satıcının aynı tablosundan alındı, böylece üçü aynı kaynakla karşılaştırılır. Satıcı tablosu bu iki varyant için rcdrone'dan daha yüksek tork verdiği için 333 RPM burada §4.7'dekinden (1,96) daha iyi görünür.
+§4'teki gereksinimlere karşı ($J_m$ = 0), boş ve dolu pilde.
 
 @@tablo_sa_sinama@@
 
@@ -849,81 +574,19 @@ Step seçilirse 6. haftanın "motor ölü bölgesi telafisi" görevi kalkar, yer
 **Yorum:**
 
 - **Tork.** Boş pilde @@sa_nA@@ dev/dk'da @@sa_TA_min@@ N·cm verir: katsayısız el hesabını (@@sa_tA0@@ N·cm) @@sa_sf_min@@ katıyla karşılar, 2 kat emniyetli değeri (@@sa_tA@@ N·cm) karşılamaz. Dolu pilde SF @@sa_sf_max@@'dir. Katsayısız gereksinim ancak pil @@sa_V1@@ V'un altına inince karşılanamaz, yani pil aralığının tamamında robot ±10°'den toparlanabilir. §4.3'teki T = 2 s referans manevrayı boş pilde @@sa_ref@@ kat payla, T = 0,5 s'lik agresif manevrayı @@sa_agr@@ kat payla karşılar.
-- **Çekiş.** Boş pilde motor torku çekiş sınırının (@@sa_cekis@@ N·cm) yalnız @@sa_cekis_orani@@ katıdır. 333 ve 530 RPM'de toparlanmayı zemin sınırlarken burada motor sınırlar.
+- **Çekiş.** Boş pilde motor torku çekiş sınırının (@@sa_cekis@@ N·cm) yalnız @@sa_cekis_orani@@ katıdır. Toparlanmayı zemin değil motor sınırlar.
 - **Enkoder.** 4 × 11 × @@sa_N@@ = @@sa_cpr@@ sayım/teker turu, hedef @@sa_cpr_min@@. 10 ms pencerede bir sayımın hız karşılığı @@sa_dv@@ m/s olur. Hedef (0,02 m/s) için pencere en az @@sa_pencere@@ ms olmalıdır; ya da düşük hızda sayım yerine iki darbe arası süre ölçülür [öneri].
 - **PWM kullanımı.** Seyir hızında PWM'in yalnız %@@sa_pwm_seyir_max@@–@@sa_pwm_seyir_min@@'i kullanılır; motorun dönmeye başlaması bile ≈ %@@sa_pwm_olu@@ ister. Yani hız aralığının çoğu boşta kalır ve düşük hızdaki ölü bölge seyir doluluk oranının üçte biri kadardır. Kontrol yapılabilir (10 bit PWM'de seyirde yaklaşık 150–180 kademe kalır), ama ölü bölge telafisi daha önemli hâle gelir.
-- **Rotor ataleti.** Aynı rotorla teker miline yansıyan atalet $N^2$ ile büyüdüğü için 1:10'da 333 RPM'dekinin (1:30) dokuzda biridir. Bu, 1000 RPM'nin lehinedir: §4.3'teki $J_m$ kaynaklı ek tork burada daha küçük olur.
+- **Rotor ataleti.** Teker miline yansıyan atalet redüksiyonun karesiyle büyür; 1:10 oran bunu küçük tutar, bu yüzden §4.3'teki $J_m$ kaynaklı ek tork küçük kalır.
 - **Sigorta.** İki motor kilitlenirse dolu pilde @@sa_i_kilit@@ A çeker, 5 A sigortanın altında kalır.
 
-![Şekil 13](sekiller/sekil_13_satin_alinan_motor.png)
+## 11. Simülasyon: kapalı çevrim dijital ikiz
 
-*Şekil 13: Satın alınan motorun (ve 1:2, 1:3 kayışlı hâlinin) tork-devir doğruları, 333 RPM ve gereksinim noktaları; solda boş, sağda dolu pil. Doğru, noktanın üstünden geçmelidir.*
+> **Durum (@@tarih@@).** Donanım gelmeden kontrolcüyü, durum kestirimini ve kullanılan motoru şartnamenin final testlerine karşı sınamak için §3'teki modelin üstüne kapalı çevrim bir simülasyon kuruldu. Kullanılan 1000 RPM motorla ana matriste (2 kontrolcü × 2 kestirici × kutu takılı/değil × dolu/boş pil) **@@ik_gecen_ana@@ alt test geçti**. ±10° yerine toparlanabilen en büyük eğim boş pilde @@ik_pay_1000_bos@@°'dir. Bütün sonuçlar ölçülmemiş parametrelere dayanır; en hassas olanlar rotor ataleti, dişli boşluğu ve motor sürtünmesidir (§11.8). Tek komut: `python -m denge.ikiz` (@@ik_n_kosu@@ koşu, 8 çekirdekte ≈ 1 dk).
 
-### 11.3 Karar: @@sa_karar_kucuk@@
+### 11.1 Amaç, kapsam ve döngü
 
-Ölçüt [öneri]: **uygun** = boş pilde 2 kat emniyetli toparlanma torku, enkoder hedefi ve seyir hızı birlikte sağlanıyor; **sınırda** = boş pilde katsayısız toparlanma torku ve seyir hızı sağlanıyor; **uygun değil** = boş pilde katsayısız tork bile yok.
-
-Satın alınan motor **@@sa_karar_kucuk@@** çıkar. Gerekçe: robotu dengeler ve ±10°'den toparlar (katsayısız pay @@sa_sf_min@@–@@sa_sf_max@@, referans manevrada @@sa_ref@@), ama (1) önerilen emniyet katsayısı sağlanmaz ve toparlanmayı zemin değil motor sınırlar; (2) enkoder sayımı hedefin altındadır (@@sa_cpr@@ / @@sa_cpr_min@@); (3) PWM aralığının küçük bir kısmı kullanılır. Bu değerler veri sayfasına dayanır; ölçüm kararı değiştirebilir (§11.5).
-
-### 11.4 Çözüm seçenekleri
-
-**a) Daha küçük teker.** Yarıçap küçülünce aynı hız için devir artar, el hesabındaki tork ise teker boyutuna bağlı değildir. Bu yüzden motorun A noktasındaki torku düşer ve el hesabına göre emniyet katsayısı azalır. Tam modelde ise küçük teker torku da azaltır (tekeri iten tork gövdeyi daha çok doğrultur), bu yüzden referans manevra payı artar. İki ölçüt ters yöne gider ve fark küçüktür:
-
-@@tablo_sa_teker@@
-
-Asıl engel geometridir: aksın en alttaki parçası (motor braketi, tahmini) aksa @@sa_en_alt@@ mm uzaklıktadır. @@sa_teker_min@@ mm'nin altında hem yerden yükseklik birkaç milimetreye iner hem de yere değme açısı @@sa_yd_min@@°'nin altına düşer; 40 mm'de braket dik dururken bile yere değer. Enkoder hedefi küçülse de 440 sayım hiçbir çapta yetmez. **Önerilmez.** Ek maliyet: teker fiyatı araştırılmadı, çünkü çözüm geometri yüzünden zaten uygulanamıyor.
-
-**b) Motor ile teker arasına ek redüksiyon.** Kayış-kasnak (GT2) ya da dişli, verim @@sa_verim@@ (tahmini; @@sa_verim_alt@@ de denendi):
-
-@@tablo_sa_reduksiyon@@
-
-- **1:3 yeterlidir:** boş pilde SF @@sa_k3_sf@@ (verim @@sa_verim_alt@@'da @@sa_k3_sf_alt@@), enkoder @@sa_k3_cpr@@ sayım, boşta devir @@sa_k3_n0@@ dev/dk (seyir payı yeterli), PWM seyirde %@@sa_k3_pwm@@. Toplam oran 1:30 olur; yani motor elektriksel olarak 333 RPM'nin aynısıdır, ek aktarma kaybı ve boşluğu kadar farkla. Tork çekiş sınırının @@sa_k3_cekis@@ katına çıkar: toparlanmayı yine zemin sınırlar.
-- 1:2 yetmez (SF @@sa_k2_sf@@, enkoder @@sa_k2_cpr@@). 1:4'ün 1:3'e göre tork kazancı küçüktür, çünkü A devri boşta devre yaklaşır; hız payı daralır.
-- **Uygulanabilirlik:** Teker motor miline değil, iki rulmanla taşınan ayrı bir mile bağlanır; motor aksın yukarısına ya da önüne kayar (KM ve yere değme açısı yeniden hesaplanmalı). Kayış gerginliği ayarlanabilir olmalı. Kayış esnekliği ve dişli boşluğu dengede küçük salınım yapabilir; triger kayış bu açıdan dişliden iyidir [öneri].
-- **Ek maliyet:** GT2 20 diş kasnak + 2 m kayış seti ≈ @@sa_gt2@@ TL (robotistan, [doğrulanamadı]); 60 dişli kasnak fiyatı bulunamadı; mil, rulman, yatak ve Mete'nin işçiliği ayrı. Kasnaklar 3B baskıyla da yapılabilir.
-
-**c) Kütle ve KM yüksekliğini azaltmak.** El hesabı $m_b g l \sin 10° + J_O\ddot\theta$ olduğu için $m_b l$ küçülünce gereksinim azalır:
-
-@@tablo_sa_kutle@@
-
-Boş pilde SF = 2 için el hesabının @@sa_el@@'dan @@sa_gereken_el@@ N·m'ye, yani %@@sa_el_azalma@@ inmesi gerekir. En iyi senaryo bile SF @@sa_kutle_en_iyi@@ verir: **tek başına yetmez**, ama b) ile birlikte payı artırır. Batarya ile elektroniğin yer değiştirmesi işe yaramaz: elektronik bataryadan ağır kabul edildiği için KM yükselir ($l$ @@sa_l@@ → @@sa_takas_l@@ mm). Kutunun orta kata inmesi kamera ve yerleştirme açısından §5.5'teki önerinin tersidir. KM aksın altına indirilmemelidir (pasif test, §3.7). Ek maliyet yok; Mete'nin yerleşim ve plaka işi gerekir.
-
-**d) Değişim.** Aynı satıcının 333 RPM varyantı (1:30) aynı fiyattadır (@@sa_dc_tl@@ TL, KDV dahil). Satıcı tablosuyla boş pilde SF @@sa_sf_333@@, enkoder 1320 sayım: **uygun**. Mekanik değişiklik gerektirmez.
-
-*Diğer:* 4S pil motoru anma geriliminin üstüne çıkarır (dolu pil 16,8 V, 12 V motor için oran 1,4) [öneri: önerilmez].
-
-### 11.5 Ölçüm planı
-
-Motorlar elimizde olduğu için ilk iş ölçmektir; değerler `parametreler.toml` dosyasındaki `motor_olcum` alanlarına girilip `python -m denge` çalıştırılınca bu bölüm ve karar ölçümle yeniden üretilir. Bütün ölçümler @@sa_V_olcum@@ V'ta (boş pil) yapılır; ayarlı güç kaynağı yoksa pilin o anki gerilimi yazılır [öneri].
-
-1. **Teker turu başına enkoder sayımı:** Motor enerjisiz, enkoder 3,3–5 V ile beslenir ve ESP32'de x4 sayılır. Teker elle tam 10 tur çevrilir; sayım / 10 = sayım/teker turu. Veri sayfasına göre beklenen @@sa_cpr_beklenen@@ (redüksiyon = sayım / 44). Böylece oran da doğrulanır.
-2. **Boşta devir ve akım:** Teker havada, motor @@sa_V_olcum@@ V'a doğrudan (ya da sürücüyle %100 PWM) bağlanır. 10 s'deki enkoder sayımından devir = sayım / (sayım/tur) / 10 s × 60. Akım, seri multimetreyle (10 A kademe) okunur.
-3. **Kilitlenme torku:** Mile sıkıca 10 cm'lik bir kol takılır, kolun ucu mutfak tartısına dayanır; tartının darası kol üstündeyken alınır. Motor 2–3 s enerjilenir, tartıdaki en yüksek değer $m$ okunur: $\tau = m\,g\,L$. Veri sayfasına göre @@sa_V_olcum@@ V'ta ≈ @@sa_kol_kg_10cm@@ g beklenir. İki yönde, aralarda 30 s soğumayla üçer tekrar.
-4. **Kilitlenme akımı:** 3. adımla aynı anda, seri multimetreyle; en çok 2–3 s (motor ve kablo ısınır). Veri sayfası 12 V'ta 2,3 A diyor.
-5. **Kütle ve mil çapı:** tartı ve kumpas.
-
-**Ölçümden sonra karar** (@@sa_V_olcum@@ V, 10 cm kolda tartı okuması; eşikler ölçülen boşta devirle yeniden hesaplanır, şu an @@sa_n0_olcum@@ dev/dk varsayıldı):
-
-| Kilitlenme torku | Tartı (10 cm kol) | Karar |
-|---|---|---|
-| ≥ @@sa_esik_uygun@@ N·cm (@@sa_esik_uygun_kg@@ kgf·cm) | ≥ @@sa_kol_esik_uygun_10cm@@ g | uygun (enkoder için 1:3 kayış ya da süre ölçümü yine gerekir) |
-| @@sa_esik_sinir@@–@@sa_esik_uygun@@ N·cm | @@sa_kol_esik_10cm@@–@@sa_kol_esik_uygun_10cm@@ g | sınırda: §11.6'daki çözüm |
-| < @@sa_esik_sinir@@ N·cm | < @@sa_kol_esik_10cm@@ g | uygun değil: değişim ya da 1:3 kayış şart |
-
-### 11.6 Öneri
-
-1. **Değişim mümkünse: 333 RPM (1:30) [öneri].** En temiz çözüm: boş pilde SF @@sa_sf_333@@, enkoder 1320 sayım, mekanik değişiklik yok, fiyat aynı. Değişimden önce elimizdeki motorlarla §11.5'teki ölçüm yapılırsa satıcı tablosunun doğruluğu da sınanmış olur.
-2. **Değişim yoksa: 1:3 kayış (GT2 20/60) [öneri].** SF @@sa_k3_sf@@, enkoder @@sa_k3_cpr@@ sayım; maliyet düşük, ama mekanik iş ve tasarım değişikliği gerekir (ayrı teker mili, rulmanlar, motorun yeri).
-3. **Hiçbiri olmazsa veya beklerken:** Motor olduğu gibi kullanılabilir. 6. haftanın yüksüz ilk dengesi bu motorla denenebilir (referans manevra payı @@sa_ref@@). Yapılacaklar: hız kestirim penceresini @@sa_pencere@@ ms'ye çıkarmak ya da darbe arası süre ölçmek, ölü bölge telafisi, tork doyumunu motor sınırına göre ayarlamak; c) senaryolarıyla payı artırmak (en çok SF @@sa_kutle_en_iyi@@). Risk: boş pilde toparlanma payı düşüktür; kazançlar 13. haftada dondurulmadan önce boş pilde doğrulanmalıdır.
-4. Daha küçük teker önerilmez.
-
-## 12. Simülasyon: kapalı çevrim dijital ikiz
-
-> **Durum (@@tarih@@).** Donanım gelmeden kontrolcüyü, durum kestirimini ve satın alınan motoru şartnamenin final testlerine karşı sınamak için §3'teki modelin üstüne kapalı çevrim bir simülasyon kuruldu. Satın alınan 1000 RPM motorla ana matriste (2 kontrolcü × 2 kestirici × kutu takılı/değil × dolu/boş pil) **@@ik_gecen_ana@@ alt test geçti**. Motor karşılaştırmasında ±10° yerine toparlanabilen en büyük eğim boş pilde 1000 RPM için @@ik_pay_1000_bos@@°, 530 RPM için @@ik_pay_530_bos@@°, 333 RPM için @@ik_pay_333_bos@@°. Bütün sonuçlar ölçülmemiş parametrelere dayanır; en hassas olanlar rotor ataleti, dişli boşluğu ve motor sürtünmesidir (§12.9). Tek komut: `python -m denge.ikiz` (@@ik_n_kosu@@ koşu, 8 çekirdekte ≈ 1 dk).
-
-### 12.1 Amaç, kapsam ve döngü
-
-İkiz, firmware'in bir kontrol periyodunda yapacağı her şeyi aynı sırayla yapar. Kontrolcü ve kestirici ESP32'ye taşınabilecek biçimde yazıldı (§12.5). Döngü:
+İkiz, firmware'in bir kontrol periyodunda yapacağı her şeyi aynı sırayla yapar. Kontrolcü ve kestirici ESP32'ye taşınabilecek biçimde yazıldı (§11.5). Döngü:
 
 ```
 Eldiven komutu ──(komut gecikmesi @@ik_gec_komut@@ s)──► Referans üreteci (trapez profil + 2. derece süzgeç)
@@ -938,9 +601,9 @@ Pil gerilimi (ADC, kazanç hatası) ─────────┘   (Kalman /  
 Robot fiziği (dt = @@ik_dt_ms@@ ms) ◄── Sürücü (10 bit PWM, ölü bölge) ◄── PWM;  Motor: V → I → τ;  Pil: V_açık − R_iç·I
 ```
 
-Kontrol periyodu @@ik_Ts_ms@@ ms (@@ik_f_kontrol@@ Hz). Her periyodun başında sensörler okunur, kestirim ve kontrol hesaplanır, PWM hesaplama gecikmesinden sonra uygulanır. Gürültü tohumu senaryo ve yük/pil durumundan türetilir; kontrolcü, kestirici ve motor karşılaştırmaları aynı gürültüyle yapılır ve sonuçlar tekrarlanabilir. 3D fizik motoru kullanılmadı (öneri §12.10).
+Kontrol periyodu @@ik_Ts_ms@@ ms (@@ik_f_kontrol@@ Hz). Her periyodun başında sensörler okunur, kestirim ve kontrol hesaplanır, PWM hesaplama gecikmesinden sonra uygulanır. Gürültü tohumu senaryo ve yük/pil durumundan türetilir; kontrolcü, kestirici ve motor karşılaştırmaları aynı gürültüyle yapılır ve sonuçlar tekrarlanabilir. 3D fizik motoru kullanılmadı (öneri §11.9).
 
-### 12.2 Simülasyon çekirdeği
+### 11.2 Simülasyon çekirdeği
 
 **Hareket denklemleri.** Serbest hızlar $\nu = (v, \dot\psi, \dot\theta, \omega_R, \omega_L, \omega_{mR}, \omega_{mL})$: §3'teki üç hıza her tekerin ve her rotorun (teker miline yansıtılmış) mutlak açısal hızı eklendi. Kinetik ve potansiyel enerji §3.2 ile aynıdır, yanal kaymama korunur. §3'te kalıcı olan kaymadan yuvarlanma ve dişli kısıtları burada "etkin olabilen" kısıtlardır:
 
@@ -956,20 +619,20 @@ Normal kuvvet $N = (m_b + 2m_w)g - m_b l(\ddot\theta\sin\theta + \dot\theta^2\co
 
 @@tablo_ik_motor@@
 
-*Motor sabitleri satıcının veri sayfasından (§11.1) §4.7'deki yöntemle türetildi [doğrulanamadı]. Boşta akım bütün oranlarda aynı verildiği için sürtünme torku teker milinde oranla, yansıyan atalet oranın karesiyle büyür.*
+*Motor sabitleri satıcının veri sayfasından (§10.1) türetildi [doğrulanamadı]: $K_t$ = durma torku / durma akımı, $R$ = gerilim / durma akımı, $K_e$ boşta devirden. Sürtünme torku boşta akımdan ($K_t I_0$), yansıyan atalet redüksiyonun karesiyle ($J_\text{rotor}N^2$) hesaplanır.*
 
 İkize özgü fiziksel parametreler (hiçbiri ölçülmedi):
 
 @@tablo_ik_param@@
 
-### 12.3 Sensörler ve zamanlama
+### 11.3 Sensörler ve zamanlama
 
 - **MPU6050:** Jiroskop ve ivmeölçer gürültüsü veri sayfasındaki yoğunluklardan (Rev 3.4, Tablo 6.1 ve 6.2), açılış kalibrasyonundan sonra kalan sabit sapma (işareti rastgele), iç alçak geçiren süzgeç (DLPF ≈ @@ik_dlpf@@ Hz) ve 16 bit nicemleme. DLPF çıkışında jiroskop gürültüsü ≈ @@ik_gyro_std@@ °/s (etkin değer). İvmeölçer, IMU'nun bulunduğu noktadaki (aksın @@ik_imu_z@@ mm üstü) özgül kuvveti ölçer: robot hızlandıkça ve eğim ivmesi oluştukça ivmeölçer açısı bozulur.
-- **Enkoder:** Motor milinde; rotorun gövdeye göre açısı teker turu başına `cpr` sayımla tamsayıya kesilir (tablo §12.2). Enkoder motor milinde olduğu için dişli boşluğu içindeki rotor hareketini de görür. Hız @@ik_pencere_ms@@ ms'lik sayım farkından bulunur ve süzülür.
+- **Enkoder:** Motor milinde; rotorun gövdeye göre açısı teker turu başına `cpr` sayımla tamsayıya kesilir (tablo §11.2). Enkoder motor milinde olduğu için dişli boşluğu içindeki rotor hareketini de görür. Hız @@ik_pencere_ms@@ ms'lik sayım farkından bulunur ve süzülür.
 - **Pil gerilimi:** ESP32 ADC, sabit kazanç hatasıyla; çıkış katı torku gerilime çevirirken bunu kullanır.
 - **Zamanlama:** Kontrol @@ik_f_kontrol@@ Hz, hesaplama gecikmesi @@ik_gec_hesap_ms@@ ms, eldiven komut gecikmesi @@ik_gec_komut@@ s (Ousmane ve Mohamad'dan ölçülmüş değer bekleniyor).
 
-### 12.4 Durum kestirimi
+### 11.4 Durum kestirimi
 
 İki kestirici de aynı arayüzle çalışır ve ikisi de matriste sınandı:
 
@@ -988,12 +651,12 @@ Normal kuvvet $N = (m_b + 2m_w)g - m_b l(\ddot\theta\sin\theta + \dot\theta^2\co
 
 **Sonuç:** İvme telafisi olmadan Kalman süzgeci ±10° toparlanmayı geçemez (tablo). Telafiyle Kalman ve tamamlayıcı süzgeç benzer çalışır; Kalman jiroskop sapmasını kestirdiği için firmware'de Kalman önerilir [öneri]. 5. haftanın seri port gösteriminde ivme telafisinin açık ve kapalı hâli birlikte gösterilebilir.
 
-### 12.5 Kontrolcüler
+### 11.5 Kontrolcüler
 
 İki kontrolcü aynı arayüzü kullanır: `hesapla(s, ref) → (τ_toplam, τ_fark)`. Torku PWM'e çıkış katı çevirir: $I^* = \tau/K_t$ (akım sınırı), $V^* = R I^* + K_e\hat\omega$ (zıt EMK telafisi), $d = V^*/\hat V_\text{pil}$, ölü bölge telafisi $d \mathrel{+}= k\,d_0\,\mathrm{sınırla}(d/d_0, -1, 1)$, $d_0 = I_0R/\hat V_\text{pil}$, k = @@ik_telafi@@. Böylece aynı kazançlar her motorla kullanılabilir; motorun kendisi yalnız çıkış katındaki sabitlerdir. Kazançlar parametre dosyasından okunur.
 
 - **PID (kademeli):** dış döngü PD konum ve hız hatasından eğim komutu üretir (sınırlı), iç döngü PID eğimi bu komuta getirir; dönüş PD. İntegral doyumda dondurulur ve sınırlanır.
-- **LQI:** konum integralli ayrık LQR, durum $[x - x_\text{ref}, \dot x - \dot x_\text{ref}, \theta - \theta_\text{ref}, \dot\theta, \int(x - x_\text{ref})dt]$, ZOH ile @@ik_Ts_ms@@ ms'de ayrıklaştırılmış §3.5 modelinden (kutulu, satın alınan motorun $J_m$'siyle). Konum integrali, motor sürtünmesinin yarattığı konum ölü bölgesini kapatır: integralsiz LQR'de bu ölü bölge $2\tau_f/K_x$ kadardır (333 RPM'de ≈ 6 cm). Dönüş için ayrı 2 durumlu LQR.
+- **LQI:** konum integralli ayrık LQR, durum $[x - x_\text{ref}, \dot x - \dot x_\text{ref}, \theta - \theta_\text{ref}, \dot\theta, \int(x - x_\text{ref})dt]$, ZOH ile @@ik_Ts_ms@@ ms'de ayrıklaştırılmış §3.5 modelinden (kutulu, kullanılan motorun $J_m$'siyle). Konum integrali, motor sürtünmesinin yarattığı konum ölü bölgesini kapatır: integralsiz LQR'de bu ölü bölge $2\tau_f/K_x$ kadardır. Dönüş için ayrı 2 durumlu LQR.
 - **İleri besleme:** sabit ivmede gövde $\theta_{ff} = (c_1/mgl)\ddot x_\text{ref}$ kadar eğilmeli ve $\tau_{ff} = M_x r \ddot x_\text{ref}$ gerekir; dönüşte $(2r/d)J_\psi\ddot\psi_\text{ref}$. Referans trapez profili $\tau$ = @@ik_ref_tau@@ s'lik kritik sönümlü ikinci dereceden süzgeçten geçer; ivme sürekli olur.
 - **Güvenlik:** kestirilen eğim ±@@ik_dusme_esigi@@°'yi aşarsa firmware motorları keser.
 
@@ -1007,7 +670,7 @@ Kestirim, kontrol ve senaryo ayarları:
 
 @@tablo_ik_ayar@@
 
-### 12.6 Senaryolar ve geçti/kaldı ölçütleri
+### 11.6 Senaryolar ve geçti/kaldı ölçütleri
 
 Her senaryo şartnamedeki testi birebir uygular; robot BÜTÜN kutulu senaryolarda kutuyu taşır. Bütün alt testler için ortak koşullar: denge korunur (iki teker dışında bir parça yere değmez, yere değme açısı ileri @@ik_yd_ileri@@°, geri @@ik_yd_geri@@°), kutu düşmez (kutunun yuvada gördüğü görünür eğim 0,1 s ortalamada devrilme açısını, @@ik_kutu_devrilme@@°, aşmaz) ve sigorta atmaz (1 s etkin akım ≤ @@ik_sigorta@@ A). Şartnamede sayısal tolerans olmayan yerlerde seçilen eşikler [öneri] diye işaretlidir ve parametre dosyasındadır.
 
@@ -1015,7 +678,7 @@ Her senaryo şartnamedeki testi birebir uygular; robot BÜTÜN kutulu senaryolar
 
 Düşen senaryoda neden otomatik yazılır: düşmeden önceki 1 s'de PWM ya da akım doyumundaysa "motor doyumu" (akım düşükse devir sınırı, yüksekse tork sınırı), teker kayıyorsa "teker kayması", kestirim hatası 3°'yi aşıyorsa "kestirim hatası", hiçbiri değilse "kontrolcü kararsızlığı".
 
-### 12.7 Sonuçlar: satın alınan motor (1000 RPM)
+### 11.7 Sonuçlar (1000 RPM motor)
 
 @@tablo_ik_matris@@
 
@@ -1034,7 +697,7 @@ Düşen senaryoda neden otomatik yazılır: düşmeden önceki 1 s'de PWM ya da 
 **Yorum.**
 
 - **Denge ve toparlanma.** Hareketli senaryolarda en büyük eğim @@ik_egim_max@@°, yere değme payı en az @@ik_pay_min@@°: gövdenin yere değmesine çok uzaktır. ±10°'den toparlanma boş pilde LQI ile @@ik_t_topar@@, PID ile @@ik_t_topar_pid@@ (şartname sınırı 10 s).
-- **Motor kullanımı.** En uzun doyum süresi @@ik_doyum_max@@ s (Ö1-4'ün ilk anları), tepe akım @@ik_tepe_akim@@ A (iki motor toplamı), 1 s etkin akım en çok @@ik_rms_max@@ A: 5 A sigortanın çok altında. §11'deki el hesabı ±10°'yi 0,5 s'de ve 2 kat emniyetle istediği için kapalı çevrimin gerçek talebinden yüksektir.
+- **Motor kullanımı.** En uzun doyum süresi @@ik_doyum_max@@ s (Ö1-4'ün ilk anları), tepe akım @@ik_tepe_akim@@ A (iki motor toplamı), 1 s etkin akım en çok @@ik_rms_max@@ A: 5 A sigortanın çok altında. §4'teki el hesabı ±10°'yi 0,5 s'de ve 2 kat emniyetle istediği için kapalı çevrimin gerçek talebinden yüksektir.
 - **Ö2.** Komuttan tepkiye geçen süre (kablosuz gecikme dahil; ileri, geri, sol, sağ): @@ik_tepki@@; sınır 2 s.
 - **Kutu.** Kutunun gördüğü görünür eğim en çok @@ik_kutu_alfa@@° (0,1 s ortalama): sürtünme açısı (@@ik_kutu_surtunme@@°) ve devrilme açısının (@@ik_kutu_devrilme@@°) altında. Dişli boşluğundaki çarpmalar ms'lik darbelerle çok daha büyük anlık değerler üretir; bunlar kutuyu ancak duvara kadar (boşluk kadar) kaydırabilir.
 - **Notlar:** @@ik_notlar@@.
@@ -1056,28 +719,7 @@ Düşen senaryoda neden otomatik yazılır: düşmeden önceki 1 s'de PWM ya da 
 
 *Animasyon: Ö1-4, +10°'den toparlanma (LQI + Kalman, boş pil, kutulu), yarı hızda. `python -m denge.ikiz --senaryo O2 --gif o2.gif` ile her senaryo için üretilebilir.*
 
-### 12.8 Motor kararı: 1000, 530 ve 333 RPM
-
-Aynı senaryolar aynı gürültüyle 530 RPM (1:19) ve 333 RPM (1:30) ile de koşuldu; motor verileri satıcının aynı tablosundan [doğrulanamadı]. Adil olsun diye LQI her motor için aynı Q, R ağırlıklarıyla o motorun modelinden (kendi $J_m$'siyle) yeniden tasarlandı; PID dosyadaki kazançlarla koşuldu (çıkış katı torku her motorun kendi sabitleriyle PWM'e çevirir). Ayrıca Ö1-4'ün kaç dereceye kadar geçtiği ikiye bölmeyle arandı ("pay").
-
-@@tablo_ik_motorlar@@
-
-*Geçen: kutu takılı ve takılı değil, 8 alt test × 2 = 16 üzerinden. Toparlanabilen en büyük eğim: LQI + Kalman, kutulu, +10° ve −10° yönlerinin küçüğü. Son sütun rotor ataletinin aralık uçlarıyla (boş pil).*
-
-![Şekil 17](sekiller/sekil_17_ikiz_motorlar.png)
-
-*Şekil 17: Solda üç motorla Ö1-4 (+10°, boş pil): eğim, PWM, akım. Sağda Ö1-4'ün geçtiği en büyük başlangıç eğimi.*
-
-**Yorum.**
-
-- **Üç motor da ±10°'yi geniş payla toparlar.** @@ik_pay_cumle@@ Daha yüksek oran torku artırır, ama yansıyan rotor ataletini oranın karesiyle ve sürtünmeyi oranla büyütür; büyük açıda robot hızlı koşmak zorunda kaldığı için boşta hızı düşük motor devir sınırına takılır. Sınırın hemen üstünde düşme nedeni (boş pil, +yön): 1000 RPM'de @@ik_neden_1000@@, 530 RPM'de @@ik_neden_530@@, 333 RPM'de @@ik_neden_333@@.
-- **Rotor ataletinin belirsizliği.** @@ik_duyarlilik_cumle@@
-- **Geçen alt testler** (kutulu + kutusuz, dolu + boş pil): @@ik_durus_cumle@@ Adaylarda kalan alt testlerin nedenleri (alt test sayısı): @@ik_aday_kalma@@. Sürtünme torku büyüdükçe robot durmak yerine yavaşça gidip gelir (sürtünme + integral avlanması); bu, ayar ve ölü bölge telafisiyle iyileştirilebilir, ama ek iş demektir.
-- **§11 ile ilişkisi.** §11'deki el hesabı kararı ("sınırda") ±10°'den 0,5 s'de toparlanmayı ve 2 kat emniyeti, rotor ataletini sıfır alarak istiyordu. Kapalı çevrimde gerçek talep daha düşüktür, rotor ataleti ise yüksek oranlı motorun aleyhinedir.
-
-**Öneri [öneri].** @@ik_karar_cumle@@ Ölçümde boşta devir ve kilitlenme torkuna ek olarak rotor ataleti (serbest yavaşlama) ve dişli boşluğu da ölçülmeli; değerler parametre dosyasına girilince bu bölüm ve karar yeniden üretilir. 1:3 kayış (§11.4 b) de aynı nedenle (yansıyan atalet ×9) önce ikizde sınanmalıdır. Enkoderin düşük çözünürlüğü (440 sayım) ikizde hız süzgeciyle karşılandı.
-
-### 12.9 Sınırlamalar
+### 11.8 Sınırlamalar
 
 - Fiziksel parametrelerin hiçbiri ölçülmedi. Sonuçları en çok değiştirenler: rotor ataleti (kaba hesap), dişli boşluğu, motor sürtünmesinin modeli (boşta akım bütün hızlarda Coulomb sürtünmesi sayıldı), motor sabitleri (veri sayfası, [doğrulanamadı]) ve pil iç direnci.
 - Dişliler rijit ve çarpmalar plastik kabul edildi; gerçek dişlinin esnekliği ve yağı çarpmayı yumuşatır. Bu yüzden simülasyondaki çarpma anı teker kayması ve PWM titreşimi büyük olasılıkla abartılıdır.
@@ -1085,9 +727,9 @@ Aynı senaryolar aynı gürültüyle 530 RPM (1:19) ve 333 RPM (1:30) ile de ko�
 - MPU6050'nin DLPF'i birinci dereceden süzgeçle temsil edildi; sıcaklıkla sapma kayması, eksen kaçıklığı ve titreşimin jiroskoba etkisi modellenmedi. ESP32'nin zamanlama titremesi (jitter) yok.
 - Kazançlar ikizde ayarlandı; donanımda yeniden ayarlanacaklar. Final kuralı gereği 13. haftada, farklı pil doluluklarında doğrulandıktan sonra dondurulmalıdır.
 
-### 12.10 Sonraki adımlar ve 3D simülasyon önerisi
+### 11.9 Sonraki adımlar ve 3D simülasyon önerisi
 
-1. **Motor ölçümü (hemen):** §11.5'e ek olarak rotor ataleti (motor boşta tam hızdayken besleme kesilir, enkoderden yavaşlama eğrisi kaydedilir) ve dişli boşluğu (§12.2 tablosundaki yöntem). Değerler girilince `python -m denge` her şeyi yeniden üretir.
+1. **Motor ölçümü (hemen):** §10.1'deki değerlere ek olarak rotor ataleti (motor boşta tam hızdayken besleme kesilir, enkoderden yavaşlama eğrisi kaydedilir) ve dişli boşluğu (§11.2 tablosundaki yöntem). Değerler girilince `python -m denge` her şeyi yeniden üretir.
 2. **5. hafta:** `kestirim.py`'deki Kalman süzgeci ESP32'ye taşınır; seri port çizicisinde ivme telafisi açık/kapalı karşılaştırılır. Simülasyondaki kestirim hatası (Şekil 18) gerçek kayıtla karşılaştırılarak sensör parametreleri güncellenir.
 3. **6. hafta:** `kontrol.py`'deki LQI ve çıkış katı C'ye çevrilir; ilk aktif denge LQI ile, PID yedek olarak. Ölü bölge telafisi gerçek motorda başlatma PWM'i ölçülerek ayarlanır.
 4. **Ousmane ve Mohamad:** eldiven → robot komut gecikmesinin ölçülmüş değeri (şu an @@ik_gec_komut@@ s tahmini).
@@ -1099,9 +741,8 @@ Aynı senaryolar aynı gürültüyle 530 RPM (1:19) ve 333 RPM (1:30) ile de ko�
 parametreler.toml        Bütün parametreler (değer, birim, durum, kaynak, aralık)
 denge/model.py           Lagrange türetimi, doğrusallaştırma, durum-uzay, transfer fonksiyonu
 denge/simulasyon.py      Açık çevrim düşme, referans manevralar (düz çıkış), ters dinamik
-denge/motor.py           Devir, tork, çekiş, enkoder; aday motor aracı (python -m denge.motor)
-denge/step.py            Step motor: geçici pull-out eğrisi, adım kaçırma, güç (python -m denge.step)
-denge/satin_alinan.py    Satın alınan motor: sınama, karar, çözümler (python -m denge.motor --satin-alinan --yan-yana)
+denge/motor.py           Devir, tork, çekiş, enkoder; motor sınama aracı (python -m denge.motor)
+denge/satin_alinan.py    Kullanılan motorun gereksinimlere karşı sınanması
 denge/kutle_merkezi.py   KM, atalet, yere değme açısı, yuvadaki özgül kuvvet
 denge/yuva_analizi.py    Kutulu/kutusuz KM, kayma, KM yüksekliği ve yuva karşılaştırması
 denge/ikiz/              Dijital ikiz (python -m denge.ikiz): fizik, sensörler, kestirim, kontrol, senaryolar, çizim
@@ -1121,15 +762,6 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 1. Danışman ekip iş planı (`Danisman_Is_Plani.pdf`): Sefa Nurali Uçak 3. hafta görevi; 3. hafta toplantı teslimatı; haftalık bireysel değerlendirme rubriği; ortak kontrol noktaları.
 2. YTÜ EEF ÇDTP, *İki Tekerlekli Ev İçi Hasta Destek Robotu, Güncel Proje Teknik Şartnamesi*, TR v14, 24 Eylül 2026: §4.1, §4.2, §5.2, §5.3, §7, §8.
 3. cdtp-robot.netlify.app, *ÇDTP · Hasta Destek Robotu Proje Ortamı*, Malzeme ve Şema bölümleri (18 Ekim 2026'da okundu). Ön malzeme listesi bu referans listeden derlendi; Mete'nin seçimiyle kesinleşecek.
-4. rcdrone.top, *JGB37-520 DC Gear Motor with Hall Encoder*, "12V — 10000RPM Before Reduction (Reference Only)" tablosu (18 Ekim 2026'da okundu). Satıcı tabloyu yalnız referans olarak verir; değerler [doğrulanamadı].
-5. robo90.com, *17HS4401 Nema 17 Step Motor* ve market.samm.com, *17HS4401 Nema17 Step Motor* (5 Kasım 2026'da okundu). MotionKing, *HB Stepper Motor Catalog* MK1106 Rev.04 (datasheetcafe.com kopyası) ve direnc.net 17HS4401 veri sayfası. Handson Technology, *17HS4401S Data Specs*. Değerler [doğrulanamadı].
-6. StepperOnline (omc-stepperonline.com, web.archive.org kopyaları): *17HS15-1504S* ve *17HS15-1684S* çizimleri ve *Torque Curve* PDF'leri, *17HS16-2004S1 Torque Curve*. Eckstein/JKongmotor, *JK42HS40-1004AC* veri sayfası (youmaketech.com kopyası). DM542T akım tablosu. Bunlar kardeş motorlardır; 17HS4401'in eğrisi değildir.
-7. Texas Instruments, *DRV8825 Stepper Motor Controller IC*, SLVSA73F, Temmuz 2014. Pololu, *DRV8825 Stepper Motor Driver Carrier* (#2133).
-8. FastAccelStepper (github.com/gin66/FastAccelStepper): README ve `src/FastAccelStepper.h` (5 Kasım 2026'da okundu).
-9. ams, *AS5600 Datasheet*, v1-06, 20 Haziran 2018.
-10. Fiyatlar: direnc.net JGB37-520 12V 333RPM Enkoderli Motor; robo90.com BTS7960B ve 17HS4401 sayfaları (5 Kasım 2026'da okundu). Değerler [doğrulanamadı].
-11. direnc.net, *JGB37-520 - 12V 1000RPM Enkoderli Motor* ürün sayfası ve bağlı veri sayfası (pdf.direnc.net/upload/jgb37-520-datasheet.pdf), 22 Kasım 2026'da okundu. Değerler [doğrulanamadı].
-12. robotistan.com, *GT2 20 Diş Kasnak + 6 mm Kayış (2 m) Seti*, arama özetindeki fiyat, 22 Kasım 2026 [doğrulanamadı].
-13. InvenSense, *MPU-6000 and MPU-6050 Product Specification*, PS-MPU-6000A-00, Revision 3.4, 19 Ağustos 2013: Tablo 6.1 (jiroskop) ve 6.2 (ivmeölçer), 22 Kasım 2026'da mikrocontroller.net kopyasından okundu. DLPF tablosu Register Map belgesindedir, okunamadı [doğrulanamadı].
-14. MuJoCo (Google DeepMind, açık kaynak) ve PyBullet (Bullet Physics): 3D simülasyon önerisi için genel bilgi; sürüm ve özellikler kurulumda doğrulanmalı [doğrulanamadı].
-15. Hareket denklemleri bu çalışmada temel ilkelerden (Lagrange–d'Alembert) türetilmiş ve sembolik olarak doğrulanmıştır (`denge/model.py`, `tests/test_model.py`).
+4. direnc.net, *JGB37-520 - 12V 1000RPM Enkoderli Motor* ürün sayfası ve bağlı veri sayfası (pdf.direnc.net/upload/jgb37-520-datasheet.pdf), 22 Kasım 2026'da okundu. Değerler [doğrulanamadı].
+5. InvenSense, *MPU-6000 and MPU-6050 Product Specification*, PS-MPU-6000A-00, Revision 3.4, 19 Ağustos 2013: Tablo 6.1 (jiroskop) ve 6.2 (ivmeölçer), 22 Kasım 2026'da mikrocontroller.net kopyasından okundu. DLPF tablosu Register Map belgesindedir, okunamadı [doğrulanamadı].
+6. MuJoCo (Google DeepMind, açık kaynak) ve PyBullet (Bullet Physics): 3D simülasyon önerisi için genel bilgi; sürüm ve özellikler kurulumda doğrulanmalı [doğrulanamadı].
