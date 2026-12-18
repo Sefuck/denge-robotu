@@ -44,7 +44,7 @@ const float DT = 0.005f;                 // 200 Hz
 struct Param { const char *ad; float *p; float min, max, vars; };
 float kp, ki, kd, kv, kx, kt, aciSifir, oluSol, oluSag, oluRampa, maxDoluluk, kesmeAci, beklemeAci, filtreTau,
       jiroIsaret, aciIsaret, motorIsaret, solKazanc, sagKazanc, integralSinir, kalpAtisi, hizTau,
-      hizPencereMs, dSuzgecHz, cikisSuzgecHz, egimSinir, hizKaynak;
+      hizPencereMs, dSuzgecHz, cikisSuzgecHz, egimSinir, hizKaynak, sagTekKanal;
 Param PARAM[] = {
   {"kp", &kp, 0, 60, 10.0f},            // %/derece
   {"ki", &ki, 0, 200, 0.0f},            // %/(derece*s)
@@ -72,7 +72,8 @@ Param PARAM[] = {
   {"dSuzgecHz", &dSuzgecHz, 0, 100, 30.0f},       // Hz, D terimindeki jiro süzgeci (0 = kapalı)
   {"cikisSuzgecHz", &cikisSuzgecHz, 0, 100, 0.0f}, // Hz, motor komutu süzgeci (0 = kapalı)
   {"egimSinir", &egimSinir, 1, 100, 10.0f},       // %, 5 ms'de en çok doluluk değişimi
-  {"hizKaynak", &hizKaynak, 0, 2, 1.0f},          // 0: iki teker ortalaması, 1: yalnız sol, 2: yalnız sağ (18 Ara: sağ A kanalı ölü)
+  {"hizKaynak", &hizKaynak, 0, 2, 0.0f},
+  {"sagTekKanal", &sagTekKanal, 0, 1, 1.0f},     // 1: sağ enkoder yalnız B kanalı, yön soldan          // 0: iki teker ortalaması, 1: yalnız sol, 2: yalnız sağ (18 Ara: sağ A kanalı ölü)
 };
 const int NPARAM = sizeof(PARAM) / sizeof(PARAM[0]);
 Preferences nvs;
@@ -104,15 +105,31 @@ volatile uint8_t durumSol = 0, durumSag = 0;
 const int8_t QTAB[16] = {0, 1, -1, 0, -1, 0, 0, 1, 1, 0, 0, -1, 0, -1, 1, 0};
 // Tanı: kanal başına kenar sayısı ve geçersiz geçiş (iki kanal birden değişti) sayısı
 volatile uint32_t kenar[2][2] = {{0, 0}, {0, 0}}, gecersiz[2] = {0, 0};
+// Geçersiz geçişte (iki kanal birden değişti, bir ara durum kaçtı) son yöne 2 adım say.
+// 18 Aralık: sağ enkoderde Hall sensörleri arası faz dar, ileri dönüşte ~%12 geçiş böyle.
+volatile int8_t sonYon[2] = {1, 1};
+// 18 Aralık: sağ A kanalı (GPIO 25) sinyal vermiyor. sagTekKanal=1 iken sağ teker yalnız B kenarlarından
+// sayılır (kenar başına 2 sayım, tur başına yine ~440) ve yön sol tekerden alınır (denge/düz gidişte aynı yön).
+volatile bool sagTekKanalV = true;
 void IRAM_ATTR isrSol() {
   uint8_t y = (digitalRead(SOL_A) << 1) | digitalRead(SOL_B);
-  uint8_t f = y ^ durumSol; if (f & 2) kenar[0][0]++; if (f & 1) kenar[0][1]++; if (f == 3) gecersiz[0]++;
-  sayacSol += QTAB[(durumSol << 2) | y]; durumSol = y;
+  uint8_t f = y ^ durumSol; if (f & 2) kenar[0][0]++; if (f & 1) kenar[0][1]++;
+  int8_t a = QTAB[(durumSol << 2) | y];
+  if (f == 3) { gecersiz[0]++; sayacSol += 2 * sonYon[0]; } else if (a) { sayacSol += a; sonYon[0] = a; }
+  durumSol = y;
 }
 void IRAM_ATTR isrSag() {
   uint8_t y = (digitalRead(SAG_A) << 1) | digitalRead(SAG_B);
-  uint8_t f = y ^ durumSag; if (f & 2) kenar[1][0]++; if (f & 1) kenar[1][1]++; if (f == 3) gecersiz[1]++;
-  sayacSag += QTAB[(durumSag << 2) | y]; durumSag = y;
+  uint8_t f = y ^ durumSag; if (f & 2) kenar[1][0]++; if (f & 1) kenar[1][1]++;
+  if (sagTekKanalV) {
+    // ham sayımda ileri = eksi; sol ile aynı ham yön işaretini kullan
+    if (f & 1) sayacSag += 2 * sonYon[0];
+    durumSag = y;
+    return;
+  }
+  int8_t a = QTAB[(durumSag << 2) | y];
+  if (f == 3) { gecersiz[1]++; sayacSag += 2 * sonYon[1]; } else if (a) { sayacSag += a; sonYon[1] = a; }
+  durumSag = y;
 }
 
 // ---------------- Motor ----------------
@@ -585,6 +602,7 @@ void setup() {
 
 uint32_t sonPil = 0, sonCsv = 0;
 void loop() {
+  sagTekKanalV = sagTekKanal > 0.5f;
   sunucu.handleClient();
   seriIsle();
   if (millis() - sonPil > 500) { sonPil = millis(); pil = analogReadMilliVolts(PIN_PIL) * PIL_BOLUCU / 1000.0f; }
