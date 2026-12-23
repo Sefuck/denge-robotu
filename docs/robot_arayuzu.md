@@ -24,7 +24,8 @@ Ayar sayfası 10 Hz ile çağırıyor.
   "hiz": 0.012,              // teker hızı [tur/s], 1 tur ≈ 0,204 m
   "konum": 0.48,             // dengeye geçtiğinden beri yol [tur]
   "u": 3.1,                  // motor komutu [% PWM]
-  "pil": 11.9,               // pil gerilimi [V]  (bölücü henüz takılmadı, şimdilik anlamsız)
+  "pil": 11.9,               // pil gerilimi [V], GPIO35, 100k/27k bölücü
+  "pilYuzde": 74,            // yaklaşık doluluk [%]; ölçüm bağlı değilse null
   "rssi": -48,               // WiFi sinyal gücü [dBm]
   "kayit": [[t, aci, jiro, u, hiz, konum, durum], ...],   // son 100 örnek (50 Hz), ?son=N ile yalnız yeniler
   "son": 1234
@@ -32,7 +33,7 @@ Ayar sayfası 10 Hz ile çağırıyor.
 }
 ```
 
-Şarj yüzdesi için: 3S Li-ion'da yaklaşık 12,6 V = %100, 9,9 V = %0 [öneri, doğrusal yaklaşım].
+`pilYuzde`: 3S Li-ion için 12,6 V = %100, 9,9 V = %0 doğrusal yaklaşım [öneri]. Motorlar yük çekerken biraz düşük okur.
 
 ## Komutlar: `GET /komut?c=...`
 

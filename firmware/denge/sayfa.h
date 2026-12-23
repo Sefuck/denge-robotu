@@ -46,6 +46,7 @@ canvas{width:100%;height:220px;background:var(--bg);border-radius:6px}
 <div><span>Teker hızı tur/s</span><b id="vHiz">-</b></div>
 <div><span>Konum tur</span><b id="vKonum">-</b></div>
 <div><span>İvme açısı (ham)</span><b id="vIvme">-</b></div>
+<div><span>Pil</span><b id="vPil">-</b></div>
 </div>
 <canvas id="grafik" width="900" height="260"></canvas>
 <div class="aciklama"><span><i style="background:var(--m)"></i>eğim ° (×5 ölçek: ±10°)</span><span><i style="background:var(--t)"></i>motor % (±100)</span><span><i style="background:#888"></i>jiro °/s (±200)</span></div>
@@ -156,6 +157,7 @@ async function dongu(){
   son=d.son;const ds=$('durum');ds.textContent=d.durum;ds.className='rozet '+d.durum;$('sebep').textContent=d.sebep;
   $('vAci').textContent=d.aci.toFixed(2)+'°';$('vJiro').textContent=d.jiro.toFixed(1);$('vU').textContent=d.u.toFixed(1)+' ('+d.uSol.toFixed(0)+'/'+d.uSag.toFixed(0)+')';
   $('vHiz').textContent=d.hiz.toFixed(2);$('vKonum').textContent=d.konum.toFixed(2);$('vIvme').textContent=d.aciIvme.toFixed(2)+'°';
+  $('vPil').textContent=d.pilYuzde==null?'ölçülmüyor':'%'+d.pilYuzde+' ('+d.pil.toFixed(1)+' V)';
   $('baglanti').textContent='WiFi '+d.rssi+' dBm';$('robotMesaj').textContent=d.mesaj?('Robot: '+d.mesaj):'';
   $('sistem').textContent=`döngü ${d.donguUs} µs (en çok ${d.donguMaxUs}) · jiro sıfırı ${d.jiroBias} °/s · integral ${d.integral} · dik açı ${d.aciSifir}° · pil ${d.pil} V · IMU ${d.imu?'var':'YOK'}`;
   for(const k of d.kayit){veri.push(k);if(kayit)kayit.push(k)}

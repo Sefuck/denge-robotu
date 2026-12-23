@@ -41,12 +41,16 @@ const float SAYIM_TUR = 440.0f;                 // 11 PPR x4 x 1:10, teker turu 
 const int PWM_HZ = 20000, PWM_BIT = 10;  // 0..1023
 const float DT = 0.005f;                 // 200 Hz
 
+// 3S Li-ion için yaklaşık doluluk: 9,9 V = %0, 12,6 V = %100 (doğrusal). 6 V altı: ölçüm bağlı değil → -1
+const float PIL_BOS = 9.9f, PIL_DOLU = 12.6f, PIL_YOK = 6.0f;
+int pilYuzde(float v) { return v < PIL_YOK ? -1 : (int)lroundf(constrain((v - PIL_BOS) / (PIL_DOLU - PIL_BOS), 0.0f, 1.0f) * 100); }
+
 // ---------------- Parametreler ----------------
 struct Param { const char *ad; float *p; float min, max, vars; };
 float kp, ki, kd, kv, kx, kt, aciSifir, oluSol, oluSag, oluRampa, maxDoluluk, kesmeAci, beklemeAci, filtreTau,
       jiroIsaret, aciIsaret, motorIsaret, solKazanc, sagKazanc, integralSinir, kalpAtisi, hizTau,
       hizPencereMs, dSuzgecHz, cikisSuzgecHz, egimSinir, hizKaynak, sagTekKanal, ktd, profilHiz, profilIvme,
-      donHiz, donIvme, tekerArasi, sagEnkYon, kTrim, trimSinir;
+      donHiz, donIvme, tekerArasi, sagEnkYon, kTrim, trimSinir, solEnkYon, montajAci, solSayimTur, sagSayimTur;
 Param PARAM[] = {
   {"kp", &kp, 0, 60, 10.0f},            // %/derece
   {"ki", &ki, 0, 200, 0.0f},            // %/(derece*s)
@@ -66,8 +70,8 @@ Param PARAM[] = {
   {"jiroIsaret", &jiroIsaret, -1, 1, 1.0f},
   {"aciIsaret", &aciIsaret, -1, 1, 1.0f},
   {"motorIsaret", &motorIsaret, -1, 1, 1.0f},
-  {"solKazanc", &solKazanc, 0.5f, 1.5f, 1.0f},
-  {"sagKazanc", &sagKazanc, 0.5f, 1.5f, 1.0f},
+  {"solKazanc", &solKazanc, 0.2f, 3.0f, 1.0f},   // teker başına güç çarpanı (ölü bölge eklenmeden önce)
+  {"sagKazanc", &sagKazanc, 0.2f, 3.0f, 1.0f},
   {"integralSinir", &integralSinir, 0, 50, 15.0f},  // % (integral katkısının sınırı)
   {"kalpAtisi", &kalpAtisi, 0, 1, 1.0f},  // 1: web sayfası 1,5 s susarsa motorları kes
   {"hizTau", &hizTau, 0.001f, 1, 0.01f},  // s, teker hızı süzgeci (pencereden sonra)
@@ -83,6 +87,10 @@ Param PARAM[] = {
   {"donIvme", &donIvme, 0.1f, 10, 2.0f},         // tur/s²
   {"tekerArasi", &tekerArasi, 0.1f, 0.4f, 0.20f}, // m, iki teker temas noktası arası (dönüş açısı için)
   {"sagEnkYon", &sagEnkYon, -1, 1, -1.0f},
+  {"solEnkYon", &solEnkYon, -1, 1, 1.0f},
+  {"solSayimTur", &solSayimTur, 50, 3000, 440.0f}, // sol enkoder sayımı / teker turu (23 Ara: sol motor değişti)
+  {"sagSayimTur", &sagSayimTur, 50, 3000, 440.0f},        // sol enkoder sayım yönü (A/B kablo sırası)
+  {"montajAci", &montajAci, -180, 180, 0.0f},    // derece: MPU X ekseni etrafında döndürülmüş takılıysa (23 Ara: ~140)
   {"kTrim", &kTrim, 0, 5, 1.0f},                 // derece/(tur*s): dengedeyken konum hatasıyla aciSifir'i düzeltir (0 = kapalı)
   {"trimSinir", &trimSinir, 0, 10, 3.0f},        // derece: düzeltme başlangıç değerinden en çok bu kadar uzaklaşır       // sağ enkoder iki kanalda sayım yönü (A/B kablo sırası)
 };
@@ -122,11 +130,11 @@ volatile int8_t sonYon[2] = {1, 1};
 // 18 Aralık: sağ A kanalı (GPIO 25) sinyal vermiyor. sagTekKanal=1 iken sağ teker yalnız B kenarlarından
 // sayılır (kenar başına 2 sayım, tur başına yine ~440) ve yön sol tekerden alınır (denge/düz gidişte aynı yön).
 volatile bool sagTekKanalV = true;
-volatile int8_t sagEnkYonV = 1;  // 18 Ara akşam: onarımdan sonra sağ enkoder A/B yer değiştirdi
+volatile int8_t sagEnkYonV = 1, solEnkYonV = 1;  // 18 Ara akşam: onarımdan sonra sağ enkoder A/B yer değiştirdi
 void IRAM_ATTR isrSol() {
   uint8_t y = (digitalRead(SOL_A) << 1) | digitalRead(SOL_B);
   uint8_t f = y ^ durumSol; if (f & 2) kenar[0][0]++; if (f & 1) kenar[0][1]++;
-  int8_t a = QTAB[(durumSol << 2) | y];
+  int8_t a = QTAB[(durumSol << 2) | y] * solEnkYonV;
   if (f == 3) { gecersiz[0]++; sayacSol += 2 * sonYon[0]; } else if (a) { sayacSol += a; sonYon[0] = a; }
   durumSol = y;
 }
@@ -287,8 +295,8 @@ float cikisSuz[2] = {0, 0}, cikisOnceki[2] = {0, 0};
 float motorCikis(int t, float x) {
   cikisSuz[t] += suzgecK(cikisSuzgecHz) * (x - cikisSuz[t]);
   x = cikisSuz[t];
-  x += (t == 0 ? oluSol : oluSag) * constrain(x / oluRampa, -1.0f, 1.0f);
   x *= (t == 0 ? solKazanc : sagKazanc);
+  x += (t == 0 ? oluSol : oluSag) * constrain(x / oluRampa, -1.0f, 1.0f);
   x = constrain(x, -maxDoluluk, maxDoluluk);
   x = constrain(x, cikisOnceki[t] - egimSinir, cikisOnceki[t] + egimSinir);
   cikisOnceki[t] = x;
@@ -335,7 +343,9 @@ void kontrolGorevi(void *) {
     imuHata = 0; imuVar = true;
 
     // Eğim: MPU X ekseni etrafında; geri yatınca eksi, ileri artı.
-    float ai = aciIsaret * atan2f((float)ay, (float)az) * 57.29578f;
+    float ham = atan2f((float)ay, (float)az) * 57.29578f - montajAci;
+    if (ham > 180) ham -= 360; else if (ham < -180) ham += 360;
+    float ai = aciIsaret * ham;
     float g = jiroIsaret * aciIsaret * ((float)gx / JIRO_LSB - jiroBias);
     if (ilk) { aci = ai; ilk = false; }
     float alfa = filtreTau / (filtreTau + DT);
@@ -356,14 +366,16 @@ void kontrolGorevi(void *) {
     int n = constrain((int)lroundf(hizPencereMs / 5.0f), 1, HG - 1);
     int eski = (gi + 1 - n + HG) % HG;
     float dS = sl - gecSol[eski], dR = sr - gecSag[eski];
-    float hAni = (hizKaynak > 1.5f ? dR : hizKaynak > 0.5f ? dS : 0.5f * (dS + dR)) / SAYIM_TUR / (n * DT);
+    dS /= solSayimTur; dR /= sagSayimTur;  // tur
+    float tl = sl / solSayimTur, tr = sr / sagSayimTur;
+    float hAni = (hizKaynak > 1.5f ? dR : hizKaynak > 0.5f ? dS : 0.5f * (dS + dR)) / (n * DT);
     gi = (gi + 1) % HG; gecSol[gi] = sl; gecSag[gi] = sr;
     float b = DT / (hizTau + DT);
     hizSuz += b * (hAni - hizSuz);
     hiz = hizSuz;
-    konum = (hizKaynak > 1.5f ? sr : hizKaynak > 0.5f ? sl : 0.5f * (sl + sr)) / SAYIM_TUR;
-    fark = (sl - sr) / SAYIM_TUR;
-    farkHiz += b * (((dS - dR) / SAYIM_TUR / (n * DT)) - farkHiz);
+    konum = hizKaynak > 1.5f ? tr : hizKaynak > 0.5f ? tl : 0.5f * (tl + tr);
+    fark = tl - tr;
+    farkHiz += b * (((dS - dR) / (n * DT)) - farkHiz);
     if (hareketSifirla || durum != DENGE) {
       hedefKonum = konumRef = konum; hedefFark = farkRef = fark; hizRef = farkHizRef = 0;
       ileriKomut = donusKomut = 0; hareketSifirla = false;
@@ -426,7 +438,7 @@ void kontrolGorevi(void *) {
       if ((int32_t)(millis() - testBitis) >= 0) {
         kes("test bitti"); sebep = "test bitti"; u = uSol = uSag = 0;
         snprintf(mesajTam, sizeof(mesajTam), "test: sol %.2f tur, sag %.2f tur (ileri = arti)",
-                 (sl - testBasSol) / SAYIM_TUR, (sr - testBasSag) / SAYIM_TUR);
+                 (sl - testBasSol) / solSayimTur, (sr - testBasSag) / sagSayimTur);
         Serial.printf("# %s\n", mesajTam);
       }
       else {
@@ -482,6 +494,7 @@ void webDurum() {
   s += ",\"aciSifir\":"; s += String(aciSifir, 2);
   s += ",\"jiroBias\":"; s += String(jiroBias, 3);
   s += ",\"pil\":"; s += String(pil, 2);
+  { int y = pilYuzde(pil); s += ",\"pilYuzde\":"; if (y < 0) s += "null"; else s += y; }
   s += ",\"donguUs\":"; s += donguUs;
   s += ",\"donguMaxUs\":"; s += donguMaxUs;
   s += ",\"imu\":"; s += imuVar ? "true" : "false";
@@ -559,6 +572,8 @@ void durumYaz() {
                 DURUM_AD[durum], (const char *)sebep, aci - aciSifir, aciIvme, jiro, u, hiz, konum, pil,
                 (unsigned long)donguUs, (unsigned long)donguMaxUs,
                 WiFi.localIP().toString().c_str(), WiFi.softAPIP().toString().c_str());
+  Serial.printf("# adc mV: pil(35)=%lu sarj(34)=%lu IR sol(36)=%lu IR sag(39)=%lu\n", (unsigned long)analogReadMilliVolts(35),
+                (unsigned long)analogReadMilliVolts(34), (unsigned long)analogReadMilliVolts(36), (unsigned long)analogReadMilliVolts(39));
 }
 void seriIsle() {
   if (!Serial.available()) return;
@@ -575,6 +590,8 @@ void seriIsle() {
     Serial.printf("# enkoder sol A(32)=%d B(33)=%d kenar A=%lu B=%lu gecersiz=%lu | sag A(25)=%d B(26)=%d kenar A=%lu B=%lu gecersiz=%lu\n",
       digitalRead(SOL_A), digitalRead(SOL_B), (unsigned long)kenar[0][0], (unsigned long)kenar[0][1], (unsigned long)gecersiz[0],
       digitalRead(SAG_A), digitalRead(SAG_B), (unsigned long)kenar[1][0], (unsigned long)kenar[1][1], (unsigned long)gecersiz[1]);
+    { noInterrupts(); long sl = -sayacSol, sr = -sayacSag; interrupts();
+      Serial.printf("# sayac (ileri = arti): sol %ld  sag %ld\n", sl, sr); }
     if (c.length() > 1 && c.charAt(1) == '0') { kenar[0][0] = kenar[0][1] = kenar[1][0] = kenar[1][1] = gecersiz[0] = gecersiz[1] = 0; }
   }
   else if (k == 'j') { if (durum == KAPALI) jiroKalIste = true; }
@@ -629,7 +646,16 @@ void setup() {
   jiroKalIste = true;  // açılışta 1 s jiro sıfırı: robotu kıpırdatma
 
   // WiFi: kendi ağı her zaman açık; wifi_gizli.h varsa ev/telefon ağına da bağlanır
+  WiFi.onEvent([](WiFiEvent_t e, WiFiEventInfo_t) {
+    if (e == ARDUINO_EVENT_WIFI_AP_STACONNECTED) Serial.println("# wifi: cihaz baglandi");
+    else if (e == ARDUINO_EVENT_WIFI_AP_STADISCONNECTED) Serial.println("# wifi: cihaz ayrildi");
+    else if (e == ARDUINO_EVENT_WIFI_AP_STAIPASSIGNED) Serial.println("# wifi: cihaz IP aldi");
+  });
+#ifdef EV_AGI
   WiFi.mode(WIFI_AP_STA);
+#else
+  WiFi.mode(WIFI_AP);
+#endif
   WiFi.softAP(AP_ADI, AP_SIFRE);
   WiFi.setTxPower(WIFI_POWER_8_5dBm);
 #ifdef EV_AGI
@@ -674,9 +700,13 @@ void loop() {
   dugmeIsle();
   sagTekKanalV = sagTekKanal > 0.5f;
   sagEnkYonV = sagEnkYon < 0 ? -1 : 1;
+  solEnkYonV = solEnkYon < 0 ? -1 : 1;
   sunucu.handleClient();
   seriIsle();
-  if (millis() - sonPil > 500) { sonPil = millis(); pil = analogReadMilliVolts(PIN_PIL) * PIL_BOLUCU / 1000.0f; }
+  if (millis() - sonPil > 500) { sonPil = millis(); 
+    float v = analogReadMilliVolts(PIN_PIL) * PIL_BOLUCU / 1000.0f;
+    pil = (pil < PIL_YOK || v < PIL_YOK) ? v : pil + 0.2f * (v - pil);  // motor akımıyla oynamasın
+  }
   if (csvAkis && millis() - sonCsv >= 20) {
     sonCsv = millis();
     Serial.printf("%lu,%.2f,%.1f,%.1f,%.3f,%.3f,%d,%.3f,%.3f\n", (unsigned long)millis(), aci - aciSifir, jiro, u, hiz, konum,
