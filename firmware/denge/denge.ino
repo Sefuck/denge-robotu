@@ -73,7 +73,7 @@ Param PARAM[] = {
   {"solKazanc", &solKazanc, 0.2f, 3.0f, 1.0f},   // teker başına güç çarpanı (ölü bölge eklenmeden önce)
   {"sagKazanc", &sagKazanc, 0.2f, 3.0f, 1.0f},
   {"integralSinir", &integralSinir, 0, 50, 15.0f},  // % (integral katkısının sınırı)
-  {"kalpAtisi", &kalpAtisi, 0, 1, 1.0f},  // 1: web sayfası 1,5 s susarsa motorları kes
+  {"kalpAtisi", &kalpAtisi, 0, 1, 1.0f},  // 1: web sayfası 1,5 s susarsa hareketi durdur, yerinde dengede kal
   {"hizTau", &hizTau, 0.001f, 1, 0.01f},  // s, teker hızı süzgeci (pencereden sonra)
   {"hizPencereMs", &hizPencereMs, 5, 60, 25.0f},  // ms, teker hızı bu süredeki sayımdan
   {"dSuzgecHz", &dSuzgecHz, 0, 100, 30.0f},       // Hz, D terimindeki jiro süzgeci (0 = kapalı)
@@ -397,7 +397,9 @@ void kontrolGorevi(void *) {
     Durum d = durum;
 
     if ((d == DENGE || d == BEKLIYOR) && kalpAtisi > 0.5f && webBaslatti && millis() - sonKalp > 1500) {
-      kes("web baglantisi koptu"); d = KAPALI;
+      // 23 Ara: motorları kesme (robot düşer); yalnız elle sürüşü durdur, olduğu yerde dengede kal.
+      webBaslatti = false; ileriKomut = donusKomut = 0; hareketSifirla = true;
+      sebep = "web koptu, yerinde dengede";
     }
 
     if (d == BEKLIYOR) {
